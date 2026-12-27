@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Diamond Square — 3D Mix World</title>
+  <link rel="stylesheet" href="styles.css" />
+
+  <!-- Serverless UMD build of Three.js + OrbitControls (works directly via file://) -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-icon">◆</span>
+        <div>
+          <h1>Diamond Square</h1>
+          <p class="subtitle">Serverless 3D Infinite World · Mix Biome</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btn-remake" class="btn btn-primary" title="Shortcut: R">↻ Remake Terrain</button>
+      </div>
+    </header>
+
+    <!-- Main Layout -->
+    <div class="workspace">
+      <!-- Left Sidebar Controls -->
+      <aside class="sidebar">
+        <!-- World & Lighting Options -->
+        <section class="panel">
+          <h2 class="panel-title">World &amp; Lighting</h2>
+
+          <div class="control-group">
+            <label class="checkbox-row">
+              <input id="chk-infinite-3d" type="checkbox" checked />
+              <span>Infinite Horizon (Seamless Tiling)</span>
+            </label>
+          </div>
+
+          <div class="control-group">
+            <div class="control-label-row">
+              <label for="input-sun-elev">Sun Elevation</label>
+              <span id="label-sun-elev" class="value-badge">42°</span>
+            </div>
+            <input id="input-sun-elev" type="range" min="5" max="85" step="1" value="42" />
+            <div class="control-label-row">
+              <label for="input-sun-azim">Sun Angle</label>
+              <span id="label-sun-azim" class="value-badge">45°</span>
+            </div>
+            <input id="input-sun-azim" type="range" min="0" max="360" step="1" value="45" />
+          </div>
+        </section>
+
+        <!-- Export -->
+        <section class="panel">
+          <h2 class="panel-title">Export Terrain</h2>
+          <p class="export-note">STL &amp; OBJ exports enforce a solid base and largest connected component (no floating regions).</p>
+          <div class="export-buttons">
+            <button id="btn-export-stl" class="btn btn-secondary">Save 3D STL</button>
+            <button id="btn-export-obj" class="btn btn-secondary">Save 3D OBJ + MTL</button>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Main 3D Viewport -->
+      <main class="viewport">
+        <div id="stage-3d" class="stage stage-3d">
+          <div id="three-container" class="three-container"></div>
+
+          <!-- Spawn Point Selection Banner -->
+          <div id="play-select-banner" class="play-select-banner hidden">
+            <strong>POINT SELECTOR:</strong> Click anywhere on the 3D terrain to spawn your explorer · Press <code>Esc</code> to cancel
+          </div>
+
+          <!-- 3D Export Region Box Banner (Infinite Horizon) -->
+          <div id="export-box-banner" class="export-box-banner hidden">
+            <span><strong>EXPORT REGION (129×129):</strong> Drag the 3D box or use Arrow Keys / WASD</span>
+            <button id="btn-confirm-export" class="btn btn-small btn-primary">Export STL</button>
+            <button id="btn-cancel-export" class="btn btn-small">Cancel</button>
+          </div>
+
+          <!-- Flight / Aircraft Boarding Prompt -->
+          <div id="flight-prompt" class="flight-prompt hidden"></div>
+
+          <!-- Bottom-left 3D Quick Toolbar -->
+          <div class="toolbar-3d">
+            <button id="btn-play-mode" class="btn btn-small btn-play">▶ Play Mode</button>
+            <button id="btn-first-person" class="btn btn-small">👁 1st Person</button>
+            <button id="btn-reset-cam" class="btn btn-small">Reset Camera</button>
+            <button id="btn-toggle-sun-orbit" class="btn btn-small">☀ Orbit Sun</button>
+            <button id="btn-toggle-help" class="btn btn-small">Keys (I)</button>
+          </div>
+
+          <!-- Instructions Overlay -->
+          <div id="overlay-instructions" class="instructions-overlay">
+            <div class="instructions-card">
+              <h2>KEYS &amp; CONTROLS</h2>
+              <ul>
+                <li><strong>Left-Drag</strong>: Rotate Camera · <strong>Right-Drag</strong>: Pan · <strong>Scroll</strong>: Zoom</li>
+                <li><strong>Play Mode</strong>: Arrow Keys / WASD Move · <strong>Space</strong> Jump · <strong>Shift</strong> Sprint · <strong>Esc</strong> Exit</li>
+                <li><strong>Aircraft</strong>: Walk to an Airplane (Airport) or Helicopter (Helipad) &amp; press <strong>E</strong> to board/exit</li>
+                <li><strong>R</strong>: Re-Generate World · <strong>I</strong>: Toggle Instructions</li>
+              </ul>
+              <p class="dismiss-hint">Click anywhere on the 3D viewport to continue...</p>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- Package Modules (classic scripts for zero-server file:// compatibility) -->
+  <script src="js/core_algorithm.js"></script>
+  <script src="js/biomes.js"></script>
+  <script src="js/mix_biome.js"></script>
+  <script src="js/terrain_saving.js"></script>
+  <script src="js/player_character.js"></script>
+  <script src="js/terrain_effects.js"></script>
+  <script src="js/terrain3d_shaders.js"></script>
+  <script src="js/terrain3d.js"></script>
+  <script src="js/terrain3d_geometry.js"></script>
+  <script src="js/terrain3d_sampling.js"></script>
+  <script src="js/airports_aircraft.js"></script>
+  <script src="js/terrain3d_playmode.js"></script>
+  <script src="js/terrain3d_flight.js"></script>
+  <script src="js/terrain3d_export_box.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
