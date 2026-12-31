@@ -960,19 +960,6 @@
     }
   }
 
-  // One-time bug-compensation grant (1 Plutonium Core lost to plasma_jet configKind bug) — strip after claim
-  try {
-    const GRANT_KEY = "open_world_game_bugfix_plutonium_v1";
-    if (global.localStorage && !global.localStorage.getItem(GRANT_KEY)) {
-      global.localStorage.setItem(GRANT_KEY, "1");
-      setTimeout(() => {
-        if (DS.inventory && DS.inventory.add) {
-          DS.inventory.add("plutonium_core", "🔵 Plutonium Core (Enhance Vehicle or Sell 30,000 🪙)");
-        }
-      }, 600);
-    }
-  } catch (_) {}
-
   DS.KrakenSub3D = createKrakenSub;
   DS.WarshipDeckManager = WarshipDeckManager;
   DS.KrakenBossManager = KrakenBossManager;
