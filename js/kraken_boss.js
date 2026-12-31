@@ -180,6 +180,7 @@
       this.mines = [];
       this.projectiles = [];
       this.ripples = [];
+      this.hurricanes = [];
       this.inkTimer = 0;
       this._time = 0;
       this._radTick = 0;
@@ -334,7 +335,7 @@
         lon, lat,
         wx: base.wx, wy: waterY, wz: base.wz,
         zoneRadiusDeg: 48.0,
-        hp: 300, maxHp: 300,
+        hp: 500, maxHp: 500,
         engaged: false,
         despawnMs: Date.now() + 5 * 60 * 1000,
         spawned3D: false,
@@ -386,7 +387,7 @@
         lon, lat,
         wx: tx, wy: waterY, wz: tz,
         zoneRadiusDeg: 48.0,
-        hp: 300, maxHp: 300,
+        hp: 500, maxHp: 500,
         engaged: true,
         despawnMs: Date.now() + 60 * 60 * 1000,
         spawned3D: false,
@@ -431,9 +432,11 @@
       for (const m of this.mines) this.group.remove(m.mesh);
       for (const p of this.projectiles) this.group.remove(p.mesh);
       for (const r of this.ripples) this.group.remove(r.mesh);
+      for (const h of this.hurricanes) this.group.remove(h.mesh);
       this.mines = [];
       this.projectiles = [];
       this.ripples = [];
+      this.hurricanes = [];
       this.boss = null;
       this.inkTimer = 0;
       this._setInkOverlay(0);
@@ -459,6 +462,33 @@
         mesh.position.set(x, y + 0.55 + i * 0.12, z);
         this.group.add(mesh);
         this.ripples.push({ mesh, age: -i * 0.18, maxAge: 1.55, maxScale });
+      }
+    }
+
+    _spawnHurricanes(b) {
+      const THREE = global.THREE;
+      for (let i = 0; i < 3; i++) {
+        const g = new THREE.Group();
+        const funnelMat = new THREE.MeshBasicMaterial({ color: 0x2dd4bf, transparent: true, opacity: 0.42, side: THREE.DoubleSide, fog: false });
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0x39ff14, transparent: true, opacity: 0.55, fog: false });
+        for (let s = 0; s < 6; s++) {
+          const rBot = 1.6 + s * 1.15;
+          const rTop = 2.6 + s * 1.45;
+          const seg = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, 5.2, 12, 1, true), funnelMat);
+          seg.position.set(Math.sin(s * 0.65) * 1.6, 2.6 + s * 4.8, Math.cos(s * 0.65) * 1.6);
+          g.add(seg);
+        }
+        const baseRing = new THREE.Mesh(new THREE.TorusGeometry(6.5, 0.55, 8, 24), ringMat);
+        baseRing.rotation.x = Math.PI / 2;
+        baseRing.position.y = 0.7;
+        g.add(baseRing);
+        const ang = (i / 3) * Math.PI * 2;
+        const rad = 42 + i * 18;
+        const hx = b.wx + Math.sin(ang) * rad;
+        const hz = b.wz + Math.cos(ang) * rad;
+        g.position.set(hx, b.wy, hz);
+        this.group.add(g);
+        this.hurricanes.push({ mesh: g, ang, rad, speed: 0.35 + i * 0.12, hitCd: 0 });
       }
     }
 
@@ -586,6 +616,7 @@
         b.mesh.position.set(b.wx, b.wy, b.wz);
         this.group.add(b.mesh);
         this._spawnMines(b);
+        this._spawnHurricanes(b);
         this._spawnRipples(b.wx, b.wy, b.wz, 0x39ff14, 4, 48);
         b.spawned3D = true;
       }
@@ -672,6 +703,23 @@
               view3d.warZones._triggerPlayerHit(view3d, null);
             }
           }
+        }
+      }
+
+      // 2b. Abyssal Hurricanes / Waterspouts orbiting the Kraken arena!
+      for (const h of this.hurricanes) {
+        h.ang += dt * h.speed * pace;
+        const hx = b.wx + Math.sin(h.ang) * h.rad;
+        const hz = b.wz + Math.cos(h.ang) * h.rad;
+        h.mesh.position.set(hx, b.wy, hz);
+        h.mesh.rotation.y += dt * 4.8 * pace;
+        h.hitCd = Math.max(0, h.hitCd - dt);
+        const hd = Math.hypot(hx - focus.x, hz - focus.z);
+        if (hd < 11.0 && focus.y < b.wy + 34 && h.hitCd <= 0) {
+          h.hitCd = 1.6;
+          focus.x += ((focus.x - hx) / (hd || 1)) * 9.0;
+          focus.z += ((focus.z - hz) / (hd || 1)) * 9.0;
+          this._damagePlayer(4, "🌀 ABYSSAL HURRICANE VORTEX!", view3d);
         }
       }
 
