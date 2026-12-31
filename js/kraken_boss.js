@@ -304,7 +304,7 @@
       whirlpool.visible = false;
       g.add(whirlpool);
 
-      return { root: g, tentacles, auraRing, whirlpool };
+      return { root: g, tentacles, auraRing, whirlpool, mantle, eyes: g.children.filter((c) => c.material === eyeMat), eyeMat };
     }
 
     spawnAtLonLat(lon, lat, view3d) {
@@ -524,10 +524,11 @@
           return true;
         }
       }
-      // 2. Check Kraken Hitbox
-      if (Math.hypot(this.boss.wx - sx, this.boss.wz - sz) < 12.0 + hitRad && Math.abs(sy - (this.boss.wy + 7.5)) < 14.0) {
+      // 2. Check Kraken Hitbox (with crisp hit-flash feedback!)
+      if (Math.hypot(this.boss.wx - sx, this.boss.wz - sz) < 12.5 + hitRad && Math.abs(sy - (this.boss.wy + 8.0)) < 15.0) {
         this.boss.engaged = true;
         this.boss.hp = Math.max(0, this.boss.hp - (dmg || 1));
+        this.boss.hitFlash = 0.14;
         if (view3d && view3d.warZones && view3d.warZones.onWarAlert) {
           view3d.warZones.onWarAlert({ type: "start", text: `💥 NUCLEAR ABYSSAL KRAKEN HIT! (${this.boss.hp}/${this.boss.maxHp} HP)` });
         }
@@ -612,9 +613,14 @@
         b.tentacles = built.tentacles;
         b.auraRing = built.auraRing;
         b.whirlpool = built.whirlpool;
+        b.mantle = built.mantle;
+        b.eyeMat = built.eyeMat;
+        b.riseOffset = -22.0; // Dramatic eruption from beneath the waves!
+        b.yaw = 0;
+        b.hitFlash = 0;
         const sy = view3d.sampleWorldHeight ? view3d.sampleWorldHeight(b.wx, b.wz) : null;
         b.wy = sy !== null ? sy : (view3d.waterLevel !== undefined ? view3d.waterLevel : 0);
-        b.mesh.position.set(b.wx, b.wy, b.wz);
+        b.mesh.position.set(b.wx, b.wy + b.riseOffset, b.wz);
         this.group.add(b.mesh);
         this._spawnMines(b);
         this._spawnHurricanes(b);
@@ -635,16 +641,27 @@
       }
       if (!b.spawned3D || !b.engaged) return;
 
-      // Phase 2 Enrage (< 50% HP) -> faster attacks, fresh sea mines & dramatic eruption ripples!
+      // Phase 2 Enrage (< 50% HP) -> eyes turn blazing crimson, faster attacks, fresh sea mines & dramatic eruption ripples!
       if (!b.enraged && b.hp <= b.maxHp * 0.5) {
         b.enraged = true;
+        if (b.eyeMat) b.eyeMat.color.setHex(0xff1e42);
         this._spawnMines(b);
         this._spawnRipples(b.wx, b.wy, b.wz, 0xff1e42, 4, 54);
         if (view3d.warZones && view3d.warZones.onWarAlert) {
-          view3d.warZones.onWarAlert({ type: "hit", text: "🐙☢️ KRAKEN ENRAGED (<50% HP)! Faster Smashes, Double Ink & Fresh Minefield!" });
+          view3d.warZones.onWarAlert({ type: "hit", text: "🐙☢️ KRAKEN ENRAGED (<50% HP)! Eyes turn crimson — faster smashes & fresh minefield!" });
         }
       }
       const pace = b.enraged ? 1.45 : 1.0;
+
+      // Dramatic rise from the deep + hit-flash visual feedback
+      if (b.riseOffset < 0) b.riseOffset = Math.min(0, b.riseOffset + dt * 13.0);
+      if (b.hitFlash > 0) {
+        b.hitFlash = Math.max(0, b.hitFlash - dt);
+        if (b.mantle && b.mantle.material && b.mantle.material.emissive) {
+          b.mantle.material.emissive.setHex(b.hitFlash > 0 ? 0x4ade80 : 0x000000);
+          b.mantle.material.emissiveIntensity = b.hitFlash > 0 ? 0.85 : 0;
+        }
+      }
 
       // Fast, relentless ocean pursuit (surges aggressively across the ocean!)
       if (dist < 480) {
@@ -666,9 +683,16 @@
         }
       }
 
-      // Animate Kraken bobbing, tentacles reaching directly toward player during smash, and pulsing aura
-      b.mesh.position.set(b.wx, b.wy + Math.sin(this._time * 1.8 * pace) * 0.9, b.wz);
-      b.mesh.rotation.y = Math.atan2(focus.x - b.wx, focus.z - b.wz);
+      // Smooth yaw tracking + bobbing + pulsing smash danger ring
+      const targetYaw = Math.atan2(focus.x - b.wx, focus.z - b.wz);
+      const yawDiff = Math.atan2(Math.sin(targetYaw - (b.yaw || 0)), Math.cos(targetYaw - (b.yaw || 0)));
+      b.yaw = (b.yaw || 0) + Math.max(-2.6 * dt, Math.min(2.6 * dt, yawDiff));
+      b.mesh.position.set(b.wx, b.wy + (b.riseOffset || 0) + Math.sin(this._time * 1.8 * pace) * 0.9, b.wz);
+      b.mesh.rotation.y = b.yaw;
+      if (this._smashTargetRing && this._smashTargetRing.visible) {
+        const pulse = 0.9 + Math.sin(this._time * 14) * 0.14;
+        this._smashTargetRing.scale.set(pulse, pulse, 1);
+      }
       if (b.auraRing) b.auraRing.material.opacity = 0.18 + Math.sin(this._time * 3.5 * pace) * 0.09;
       for (let i = 0; i < b.tentacles.length; i++) {
         const t = b.tentacles[i];
