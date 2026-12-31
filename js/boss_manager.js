@@ -119,26 +119,23 @@
       emitter.position.set(0, 0.2, 10.8);
       turret.add(emitter);
 
-      // Dynamic Sweeping Crimson Laser Beam (angled from turret emitter down to ground!)
-      const laserBeam = new THREE.Mesh(
-        this._laserGeo,
-        new THREE.MeshBasicMaterial({ color: 0xff1e42, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, fog: false })
-      );
+      // Massive Ground-Skimming Crimson Laser Beam (radius reaches from emitter all the way down to the ground!)
+      const laserBeam = new THREE.Group();
       laserBeam.position.set(0, 0.2, 10.8);
-      laserBeam.rotation.x = 0.08;
+      const outerBeam = new THREE.Mesh(
+        this._laserGeo,
+        new THREE.MeshBasicMaterial({ color: 0xff1e42, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, fog: false })
+      );
+      const coreBeam = new THREE.Mesh(
+        this._laserGeo,
+        new THREE.MeshBasicMaterial({ color: 0xffe4e6, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, fog: false })
+      );
+      coreBeam.scale.set(0.45, 0.45, 1.0);
+      laserBeam.add(outerBeam);
+      laserBeam.add(coreBeam);
       laserBeam.visible = false;
       turret.add(laserBeam);
       g.add(turret);
-
-      // Sweeping Ground Scorch Plasma Ring (from emitter down to ground across full circle!)
-      const sweepRing = new THREE.Mesh(
-        new THREE.RingGeometry(4.0, 62.0, 36),
-        new THREE.MeshBasicMaterial({ color: 0xff1e42, transparent: true, opacity: 0.22, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
-      );
-      sweepRing.rotation.x = -Math.PI / 2;
-      sweepRing.position.y = 0.45;
-      sweepRing.visible = false;
-      g.add(sweepRing);
 
       // Tall Pulsing Red Sky Beacon
       const beacon = new THREE.Mesh(
@@ -148,7 +145,7 @@
       beacon.position.y = 120;
       g.add(beacon);
 
-      return { g, turret, laserBeam, sweepRing };
+      return { g, turret, laserBeam };
     }
 
     _buildMiniRoverMesh() {
@@ -368,36 +365,30 @@
       }
       b.mesh.position.set(b.wx, b.wy, b.wz);
       b.mesh.rotation.y = b.yaw;
-      if (b.turret && b.laserState !== "firing") b.turret.rotation.y = targetYaw - b.yaw;
+      if (b.turret) b.turret.rotation.y = targetYaw - b.yaw;
 
-      // 2. 360° Sweeping Ground-to-Emitter Crimson Laser Attack (hits everything in its ground circle within 65 units!)
+      // 2. Massive Ground-Skimming Crimson Laser Beam (radius = full emitter-to-ground height = 3.8 units!)
       b.laserTimer -= dt;
       if (b.laserState === "idle" && b.laserTimer <= 0 && d <= 65) {
         b.laserState = "charging";
         b.laserTimer = 1.4;
-        b.sweepAng = targetYaw - b.yaw;
-        if (b.laserBeam) { b.laserBeam.visible = true; b.laserBeam.scale.set(0.4, 0.4, 62); }
-        if (b.sweepRing) { b.sweepRing.visible = true; b.sweepRing.material.opacity = 0.14; }
+        if (b.laserBeam) { b.laserBeam.visible = true; b.laserBeam.scale.set(0.6, 0.6, Math.min(68, d + 4)); }
         if (view3d.warZones && view3d.warZones.onWarAlert) {
-          view3d.warZones.onWarAlert({ type: "start", text: "🔴 360° OMEGA LASER SWEEP CHARGING! Get out of the red circle!" });
+          view3d.warZones.onWarAlert({ type: "start", text: "🔴 MASSIVE OMEGA LASER CHARGING! Dodge sideways or get out of range!" });
         }
       } else if (b.laserState === "charging") {
-        if (b.laserBeam) b.laserBeam.scale.set(0.55, 0.55, 62);
-        if (b.sweepRing) b.sweepRing.material.opacity = 0.12 + 0.12 * Math.sin(this._time * 16);
+        if (b.laserBeam) b.laserBeam.scale.set(1.2, 1.2, Math.min(68, d + 4));
         if (b.laserTimer <= 0) {
           b.laserState = "firing";
-          b.laserTimer = 2.2;
+          b.laserTimer = 2.0;
           b.laserHitTick = 0;
-          if (b.laserBeam) b.laserBeam.scale.set(2.8, 2.8, 64);
-          if (b.sweepRing) b.sweepRing.material.opacity = 0.34;
+          // Scale beam radius to ~3.85 units (12x base 0.32 radius) so the giant laser reaches all the way down to the ground!
+          if (b.laserBeam) b.laserBeam.scale.set(12.0, 12.0, Math.min(68, d + 6));
         }
       } else if (b.laserState === "firing") {
-        // Sweep the turret & laser beam in a full 360° circle angled down to the ground!
-        b.sweepAng += dt * Math.PI * 1.45;
-        if (b.turret) b.turret.rotation.y = b.sweepAng;
         if (b.laserBeam) {
-          b.laserBeam.rotation.x = 0.06 + 0.04 * Math.sin(this._time * 10);
-          b.laserBeam.scale.set(2.6, 2.6, 64);
+          const pulse = 11.5 + 1.2 * Math.sin(this._time * 22);
+          b.laserBeam.scale.set(pulse, pulse, Math.min(68, d + 6));
         }
         b.laserHitTick -= dt;
         if (b.laserHitTick <= 0 && d <= 65) {
@@ -406,7 +397,7 @@
           if (ac && ac.armorHp > 3) {
             ac.armorHp -= 3;
             if (view3d.warZones && view3d.warZones.onWarAlert) {
-              view3d.warZones.onWarAlert({ type: "hit", text: `🔴 OMEGA LASER SWEEP HIT! ${ac.label} (${ac.armorHp}/${ac.maxArmorHp} HP)` });
+              view3d.warZones.onWarAlert({ type: "hit", text: `🔴 OMEGA LASER HIT! ${ac.label} (${ac.armorHp}/${ac.maxArmorHp} HP)` });
             }
           } else if (view3d.warZones && view3d.warZones._applyPlayerHit) {
             view3d.warZones._applyPlayerHit(view3d);
@@ -419,7 +410,6 @@
           b.laserState = "idle";
           b.laserTimer = 2.8;
           if (b.laserBeam) b.laserBeam.visible = false;
-          if (b.sweepRing) b.sweepRing.visible = false;
         }
       }
 
