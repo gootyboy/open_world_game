@@ -670,7 +670,7 @@
           // Also damage/destroy loose parked vehicles caught in the blast (respecting Warship 8 HP armor!)
           const hitList = [];
           for (const ac of view3d.airports.aircraft) {
-            if (ac === view3d._activeAircraft || (ac._isVehicleDrop && !ac.movedByPlayer)) continue;
+            if (ac === view3d._activeAircraft || ac.onWarshipDeck || (ac._isVehicleDrop && !ac.movedByPlayer)) continue;
             const isWarship = ac.type === "carrier_player" || ac.type === "destroyer_player";
             const hitR = isWarship ? Math.max(radius * 1.45, 7.5 * (ac.scale || 1)) : radius * 1.45;
             if (Math.hypot(ac.root.position.x - x, ac.root.position.z - z) < hitR) {
