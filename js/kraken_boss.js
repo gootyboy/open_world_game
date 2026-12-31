@@ -296,13 +296,15 @@
           return { ok: false, reason: "Click an OCEAN location (blue water) to spawn the Nuclear Abyssal Kraken!" };
         }
       }
-      const pos = view3d && view3d.lonLatToWorld ? view3d.lonLatToWorld(lon, lat) : { x: 0, z: 0 };
+      const rw = DS.REAL_WORLD_BIOME;
+      const tileSpan = (view3d && view3d._tileSpan) || 64;
+      const base = rw && rw.lonLatToWorldXZ ? rw.lonLatToWorldXZ(lon, lat, tileSpan) : { wx: 0, wz: 0 };
       const waterY = (view3d && view3d.waterLevel !== undefined) ? view3d.waterLevel : 0;
       this.boss = {
         level: 2,
         name: "☢️ Nuclear Abyssal Kraken",
         lon, lat,
-        wx: pos.x, wy: waterY, wz: pos.z,
+        wx: base.wx, wy: waterY, wz: base.wz,
         zoneRadiusDeg: 7.0,
         hp: 300, maxHp: 300,
         engaged: false,
@@ -435,30 +437,35 @@
       const focus = view3d._activeAircraft ? view3d._activeAircraft.root.position : (view3d.player ? view3d.player.root.position : null);
       if (!focus) return;
 
-      if (view3d.worldToLonLat) {
-        const ll = view3d.worldToLonLat(focus.x, focus.z);
-        let dLon = Math.abs(ll.lon - b.lon);
-        if (dLon > 180) dLon = 360 - dLon;
-        const dDeg = Math.hypot(dLon, ll.lat - b.lat);
-        if (dDeg <= b.zoneRadiusDeg && !b.engaged) {
-          b.engaged = true;
-          if (view3d.warZones && view3d.warZones.onWarAlert) {
-            view3d.warZones.onWarAlert({
-              type: "start",
-              text: "🐙☢️ NUCLEAR ABYSSAL KRAKEN ENGAGED! Dodge tentacles, ink & sea mines! Fast Travel locked.",
-            });
-          }
-        }
+      const rw = DS.REAL_WORLD_BIOME;
+      const tileSpan = view3d._tileSpan || 64;
+      if (rw && rw.lonLatToWorldXZ && !b.spawned3D) {
+        const worldW = (rw.worldChunksX || 128) * tileSpan;
+        const base = rw.lonLatToWorldXZ(b.lon, b.lat, tileSpan);
+        const wrapIdx = Math.round((focus.x - base.wx) / worldW);
+        b.wx = base.wx + wrapIdx * worldW;
+        b.wz = base.wz;
       }
 
       const dist = Math.hypot(focus.x - b.wx, focus.z - b.wz);
-      if (!b.spawned3D && dist < 240) {
+      if (!b.engaged && dist < 95) {
+        b.engaged = true;
+        if (view3d.warZones && view3d.warZones.onWarAlert) {
+          view3d.warZones.onWarAlert({
+            type: "hit",
+            text: "🐙☢️ NUCLEAR ABYSSAL KRAKEN ENGAGED! Dodge tentacles, ink & sea mines! Fast Travel locked.",
+          });
+        }
+      }
+
+      if (!b.spawned3D && dist < tileSpan * 2.5) {
         const built = this._buildKrakenMesh();
         b.mesh = built.root;
         b.tentacles = built.tentacles;
         b.auraRing = built.auraRing;
         b.whirlpool = built.whirlpool;
-        b.wy = view3d.waterLevel !== undefined ? view3d.waterLevel : 0;
+        const sy = view3d.sampleWorldHeight ? view3d.sampleWorldHeight(b.wx, b.wz) : null;
+        b.wy = sy !== null ? sy : (view3d.waterLevel !== undefined ? view3d.waterLevel : 0);
         b.mesh.position.set(b.wx, b.wy, b.wz);
         this.group.add(b.mesh);
         this._spawnMines(b);
