@@ -50,6 +50,7 @@ function createThreeMock() {
     }
     add(...objs) { for (const o of objs) if (o) this.children.push(o); return this; }
     remove(o) { const i = this.children.indexOf(o); if (i >= 0) this.children.splice(i, 1); return this; }
+    clear() { this.children.length = 0; return this; }
     traverse(fn) { fn(this); for (const c of this.children) if (c.traverse) c.traverse(fn); }
     lookAt() {}
   }
@@ -62,17 +63,20 @@ function createThreeMock() {
     translate() { return this; }
   }
   class Mat {
-    constructor(opts = {}) { Object.assign(this, opts); this.opacity = opts.opacity ?? 1; }
+    constructor(opts = {}) { Object.assign(this, opts); this.opacity = opts.opacity ?? 1; this.color = { c: opts.color || 0, setHex(h) { this.c = h; } }; }
+    clone() { return new Mat({ ...this }); }
     dispose() {}
   }
   class Mesh extends Obj3D {
     constructor(geo, mat) { super(); this.geometry = geo || new Geo(); this.material = mat || new Mat(); }
+    clone() { return new Mesh(this.geometry, this.material); }
   }
   return {
     Vector3: Vec3,
     Group: Obj3D,
     Scene: Obj3D,
     Object3D: Obj3D,
+    PerspectiveCamera: Obj3D,
     Mesh,
     BoxGeometry: Geo,
     CylinderGeometry: Geo,
@@ -82,13 +86,17 @@ function createThreeMock() {
     RingGeometry: Geo,
     TorusGeometry: Geo,
     DodecahedronGeometry: Geo,
+    IcosahedronGeometry: Geo,
+    OctahedronGeometry: Geo,
     MeshLambertMaterial: Mat,
     MeshBasicMaterial: Mat,
     MeshStandardMaterial: Mat,
     MeshPhongMaterial: Mat,
+    ShaderMaterial: Mat,
     DoubleSide: 2,
+    BackSide: 1,
     AdditiveBlending: 2,
-    Color: class Color { constructor(c) { this.c = c; } },
+    Color: class Color { constructor(c) { this.c = c; } setHex(h) { this.c = h; } },
   };
 }
 
@@ -123,7 +131,9 @@ function createSandbox() {
     },
     location: { protocol: "file:" },
     document: {
+      body: { appendChild: () => {} },
       createElement: () => ({
+        style: {},
         getContext: () => ({
           createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
           createLinearGradient: () => ({ addColorStop: () => {} }),
@@ -139,6 +149,7 @@ function createSandbox() {
           setLineDash: () => {},
           beginPath: () => {},
           arc: () => {},
+          ellipse: () => {},
           fill: () => {},
           stroke: () => {},
           moveTo: () => {},
@@ -518,8 +529,9 @@ test("Coin Shop blocks purchase when insufficient coins, succeeds when funded, a
 });
 
 test("No vehicle exceeds 2,000 MPH cap, Player Carrier launches friendly jets, and Nuclear Bomb scorches continent", () => {
-  // 1. Verify hard 2,000 MPH cap across all vehicles in DS.CONFIG.speeds
+  // 1. Verify hard 2,000 MPH cap across all Earth vehicles in DS.CONFIG.speeds (Alien Spaceship is 3,000 MPH!)
   for (const [k, v] of Object.entries(DS.CONFIG.speeds)) {
+    if (k === "alien_spaceship") continue;
     if (v && typeof v === "object" && v.maxMphReal !== undefined) {
       assert(v.maxMphReal <= 2000, `${k} exceeds 2,000 MPH cap: ${v.maxMphReal}`);
     }
@@ -625,6 +637,207 @@ test("No vehicle exceeds 2,000 MPH cap, Player Carrier launches friendly jets, a
   assert(freshView.airports.destroyedHubKeys.has("rw_ap_1"), "Destroyed hubs must persist!");
   assert(freshView.cities.destroyedBuildings.has("b_1"), "Destroyed buildings must persist!");
   assert(freshView.landmarks.destroyedLandmarkKeys.has("eiffel"), "Destroyed landmarks must persist!");
+});
+
+// ---------------------------------------------------------------------------
+// 20. Earth Finale Milestones 1-4 Comprehensive Verification Suite
+// ---------------------------------------------------------------------------
+test("20. Earth Finale (Lv.3 Alien Mothership, Supernova/Nebula, 5 Parts, Antimatter Core & Spaceship)", () => {
+  const sb = createSandbox();
+  loadScript(sb, "js/game_config.js");
+  loadScript(sb, "js/core_algorithm.js");
+  loadScript(sb, "js/biomes.js");
+  loadScript(sb, "js/real_world_biome.js");
+  loadScript(sb, "js/aircraft_models.js");
+  loadScript(sb, "js/boat_models.js");
+  loadScript(sb, "js/military_vehicles.js");
+  loadScript(sb, "js/war_overlays.js");
+  loadScript(sb, "js/war_zones.js");
+  loadScript(sb, "js/war_weapons.js");
+  loadScript(sb, "js/war_objectives.js");
+  loadScript(sb, "js/vehicle_shop.js");
+  loadScript(sb, "js/kraken_sub.js");
+  loadScript(sb, "js/kraken_boss.js");
+  loadScript(sb, "js/alien_boss.js");
+  loadScript(sb, "js/alien_supernova.js");
+  loadScript(sb, "js/alien_finale.js");
+  loadScript(sb, "js/boss_manager.js");
+
+  const DS = sb.DiamondSquare;
+  const scene = new sb.THREE.Scene();
+  const bossMgr = new DS.BossManager(scene);
+  DS.bossManager = bossMgr;
+  const wz = new DS.WarZoneManager(scene);
+  wz.setEnabled(true);
+  const alerts = [];
+  wz.onWarAlert = (a) => alerts.push(a.text);
+  const fakeView = {
+    scene,
+    camera: new sb.THREE.PerspectiveCamera(),
+    _tileSpan: 64,
+    _playerScale: 0.25,
+    _playerPos: new sb.THREE.Vector3(0, 10, 0),
+    _playerYaw: 0,
+    _activeAircraft: null,
+    player: { root: new sb.THREE.Group() },
+    airports: { _nextId: 1, aircraft: [], airports: new Map(), helipads: new Map(), parkingLots: new Map(), spawnCrashDebris: () => {} },
+    warZones: wz,
+    sampleWorldHeight: () => 2.0,
+    sampleRenderedSurfaceY: () => 2.0,
+    sampleFluidInfo: () => ({ inFluid: false, fluidType: "land" }),
+    _setFlightPrompt: () => {},
+  };
+
+  // --- Milestone 1: Lv.3 Alien Mothership ---
+  // 1a. Blocked before Lv.2 is defeated
+  const blocked = bossMgr.alien.spawnLevel3Boss(fakeView, false);
+  assert.strictEqual(blocked.ok, false, "Lv.3 Boss must be locked before Lv.2 Kraken is defeated");
+
+  // 1b. Unlocks after Lv.2 is defeated & spawns safely ~120u away, ~90u up, pausing wars!
+  DS.bossProgress.markLv1Defeated();
+  DS.bossProgress.markLv2Defeated();
+  const shopKindsLv2 = DS.shop.getCatalog().map((x) => x.kind);
+  assert(shopKindsLv2.includes("alien_beacon"), "Alien Signal Beacon must appear in Shop after Lv.2");
+  const spawned = bossMgr.alien.spawnLevel3Boss(fakeView, false);
+  assert.strictEqual(spawned.ok, true, "Lv.3 Boss must spawn after Lv.2 is defeated");
+  const b = bossMgr.alien.boss;
+  assert.strictEqual(b.hp, 800, "Lv.3 Boss must start at 800 HP");
+  assert.strictEqual(b.shield, 150, "Lv.3 Boss must start with 150 Shield");
+  assert.strictEqual(b.phase, 1, "Lv.3 Boss must start in Phase 1");
+  assert(Math.hypot(b.wx, b.wz) >= 115 && b.wy >= 85, "Lv.3 Boss must spawn safely away & high up");
+  assert.strictEqual(bossMgr.alien.isWarPaused(), true, "All wars must pause while Lv.3 Mothership is active");
+  assert.strictEqual(bossMgr.isEngaged(), true, "BossManager.isEngaged must report true for Lv.3");
+
+  // 1c. Phase transitions (800 -> 450 -> 150 -> 0 HP) & speed config (500 / 750 / 950 MPH)
+  assert.strictEqual(DS.ALIEN_PHASE_CONFIG[1].mph, 500);
+  assert.strictEqual(DS.ALIEN_PHASE_CONFIG[2].mph, 750);
+  assert.strictEqual(DS.ALIEN_PHASE_CONFIG[3].mph, 950);
+  assert.strictEqual(DS.ALIEN_PHASE_CONFIG[1].detTime, 15);
+  assert.strictEqual(DS.ALIEN_PHASE_CONFIG[3].detTime, 12);
+
+  // Trigger Timed Detonation & verify blinking red map rendering + HUD
+  b.detTimer = 0.01;
+  bossMgr.alien.update(0.1, fakeView._playerPos, fakeView);
+  assert.strictEqual(b.detState, "charging", "Timed detonation should enter charging state");
+  const hudDuringDet = bossMgr.getExtraHudRows(fakeView).join(" ");
+  assert(hudDuringDet.includes("GET OUT!"), "HUD must show GET OUT! countdown during detonation");
+  const mapCanvas = sb.document.createElement("canvas");
+  bossMgr.drawOnMap(mapCanvas, { zoom: 1, centerU: 0.5, centerV: 0.5 });
+  bossMgr.drawOnCornerMinimap(mapCanvas);
+
+  // Break shield + push into Phase 2 (<= 450 HP)
+  assert.strictEqual(bossMgr.hitBossAt(b.wx, b.wy, b.wz, 5, 500, fakeView), true);
+  assert.strictEqual(b.phase, 2, "Mothership should enter Phase 2 at <= 450 HP");
+  assert.strictEqual(b.hp, 450, "150 shield + 350 HP absorbed out of 500 dmg -> 450 HP");
+
+  // Push into Phase 3 (<= 150 HP) & verify 1.5x core weak-spot crit!
+  bossMgr.hitBossAt(b.wx, b.wy, b.wz, 5, 310, fakeView);
+  assert.strictEqual(b.phase, 3, "Mothership should enter Phase 3 at <= 150 HP");
+  const hpBeforeCrit = b.hp;
+  bossMgr.hitBossAt(b.wx, b.wy + 1.2, b.wz, 2, 10, fakeView);
+  assert.strictEqual(hpBeforeCrit - b.hp, 15, "Phase 3 exposed core hit must deal 1.5x damage (15)");
+
+  // --- Milestone 2: Defeat -> Collapse -> 30s Countdown -> Sky-to-Land Crater Survival -> Butterfly Nebula ---
+  // Put player in sky with a jet & armor so we test Sky -> Freefall -> Land Crater -> SPACE exit!
+  const testJet = new DS.FighterJet3D(scene, 99, null, true);
+  testJet.configKind = "hyper_fighter";
+  testJet.root.position.set(0, 60, 0);
+  fakeView._activeAircraft = testJet;
+  DS.inventory.add("hyper_fighter", "Hypersonic Jet");
+  DS.inventory.add("armor_exo", "Titanium Exo-Armor");
+  DS.setEquippedArmor("armor_exo", fakeView);
+
+  // Finish off Mothership
+  bossMgr.hitBossAt(b.wx, b.wy, b.wz, 5, 200, fakeView);
+  assert.strictEqual(bossMgr.alien.boss, null, "Mothership must clear on defeat");
+  assert.strictEqual(DS.bossProgress.isLv3Defeated(), true, "Lv.3 must be marked defeated");
+  assert.strictEqual(bossMgr.supernova.state, "collapse", "Shell collapse must begin on Lv.3 defeat");
+
+  // Advance through 3s collapse -> 30s underwater countdown
+  bossMgr.supernova.update(3.2, fakeView._playerPos, fakeView);
+  assert.strictEqual(bossMgr.supernova.state, "countdown", "30s underwater countdown must begin after collapse");
+  assert(bossMgr.supernova.timer >= 29.5 && bossMgr.supernova.timer <= 30.1, "Countdown must be 30s");
+
+  // Advance through 30s countdown -> detonation catches airborne player -> vehicle & armor destroyed -> freefall!
+  bossMgr.supernova.update(30.2, fakeView._playerPos, fakeView);
+  assert.strictEqual(bossMgr.supernova.state, "detonating", "Supernova detonation must start at 0s");
+  assert.strictEqual(fakeView._activeAircraft, null, "Airborne vehicle must be destroyed by Supernova");
+  assert.strictEqual(DS.getEquippedArmor(), null, "Equipped armor must be destroyed by Supernova");
+  assert.strictEqual(bossMgr.supernova.survivalMode, "freefall", "Airborne player must enter freefall");
+
+  // Freefall hits land -> chains into Land Crater collapse!
+  bossMgr.supernova.update(2.0, fakeView._playerPos, fakeView);
+  assert.strictEqual(bossMgr.supernova.survivalMode, "crater", "Freefall landing on ground must trigger crater collapse");
+
+  // Finish 4.5s detonation -> Butterfly Nebula activates, +500,000 coins awarded, SPACE exits crater!
+  const coinsBefore = DS.coins.balance;
+  bossMgr.supernova.update(5.0, fakeView._playerPos, fakeView);
+  assert.strictEqual(bossMgr.supernova.nebulaActive, true, "Butterfly Nebula must activate after Supernova");
+  assert.strictEqual(bossMgr.supernova.isNebulaUnlocked(), true, "Butterfly Nebula must persist in localStorage");
+  assert(DS.coins.balance >= coinsBefore + 500000, "Defeating Lv.3 must award +500,000 coins");
+  assert.strictEqual(bossMgr.supernova.readyToExitTrap, true, "Player in crater must be prompted to press SPACE");
+  assert.strictEqual(bossMgr.supernova.tryExitTrap(fakeView), true, "Pressing SPACE must climb out of crater");
+  assert.strictEqual(bossMgr.supernova.survivalMode, "none", "Survival mode must clear after climbing out");
+
+  // --- Milestone 3: 5 Alien Parts (land & underwater) + 🟣 Antimatter Core ---
+  const fin = bossMgr.finale;
+  assert.strictEqual(fin.data.seeded, true, "5 Alien Parts & Antimatter Core must seed after Supernova");
+  assert.strictEqual(fin.data.parts.length, 5, "Must seed exactly 5 Alien Parts");
+  assert.strictEqual(fin.data.parts.filter((p) => p.underwater).length, 2, "Must have 2 underwater Alien Parts");
+  assert(fin.data.core && !fin.data.core.collected, "Must seed 1 uncollected Antimatter Core on land");
+
+  // Collect all 5 parts -> unlocks 🛸 Alien Spaceship!
+  for (const part of fin.data.parts) {
+    assert.strictEqual(fin.collectPartById(part.id, fakeView), true);
+  }
+  assert.strictEqual(fin.getCollectedPartsCount(), 5, "All 5 parts collected");
+  assert.strictEqual(fin.data.spaceshipUnlocked, true, "Collecting 5/5 parts must unlock Alien Spaceship");
+  assert(DS.inventory.items.some((it) => it.kind === "alien_spaceship"), "Alien Spaceship must be in Inventory");
+
+  // Collect Purple Core -> adds 🟣 Antimatter Core to Inventory!
+  assert.strictEqual(fin.collectAntimatterCore(fakeView), true);
+  assert(DS.inventory.items.some((it) => it.kind === "antimatter_core"), "Antimatter Core must be in Inventory");
+
+  // --- Milestone 4: 🛸 Player Alien Spaceship + Antimatter Core + Ready for Takeoff ("C") ---
+  const spawner = new DS.WarVehicleSpawner(scene);
+  const ship = spawner.spawnVehicleForPlayer("alien_spaceship", fakeView);
+  assert(ship && ship.isAlienSpaceship && ship.canHoverVtol, "Alien Spaceship must spawn with VTOL support");
+  assert.strictEqual(ship.maxMph, 3000, "Alien Spaceship base max speed must be 3,000 MPH");
+  fakeView._activeAircraft = ship;
+
+  // Before equipping Antimatter Core: C triggers Antimatter Nova Pulse
+  assert.strictEqual(fin.isSpaceshipReadyForTakeoff(fakeView), false);
+  fin.novaCharge = 25;
+  assert.strictEqual(fin.handleSpaceshipCKey(fakeView), true);
+  assert.strictEqual(fin.novaCharge, 0, "C without Antimatter Core must fire Antimatter Nova Pulse");
+
+  // Equip 🟣 Antimatter Core -> 2.5x dmg, +35% HP, +20% speed, HUD shows Ready for Takeoff ("C"), C is clean no-op!
+  const enhRes = DS.enhanceVehicle("alien_spaceship", "antimatter_core", ship, fakeView);
+  assert.strictEqual(enhRes.ok, true, "Antimatter Core must enhance Alien Spaceship");
+  assert.strictEqual(ship.weaponDamageMult, 25, "Antimatter Core must apply 2.5x damage (10 -> 25)");
+  assert.strictEqual(ship.maxArmorHp, Math.round(160 * 1.35), "Antimatter Core must apply +35% max HP");
+  assert.strictEqual(ship.maxMph, 3600, "Antimatter Core must apply +20% speed (3000 -> 3600)");
+  assert.strictEqual(fin.isSpaceshipReadyForTakeoff(fakeView), true, "Spaceship with Antimatter Core must be Ready for Takeoff");
+  const takeoffHud = bossMgr.getExtraHudRows(fakeView).join(" ");
+  assert(takeoffHud.includes('Ready for Takeoff ("C")'), 'HUD must display Ready for Takeoff ("C")');
+  fin.novaCharge = 25;
+  assert.strictEqual(fin.handleSpaceshipCKey(fakeView), true, "C key handled as clean Mars takeoff placeholder");
+  assert.strictEqual(fin.novaCharge, 25, "Pressing C when Ready for Takeoff must be a no-op (not fire Nova)");
+
+  // Verify free 🔧 Remove Core returns Antimatter Core to Inventory!
+  const rmRes = DS.removeVehicleCore("alien_spaceship", fakeView);
+  assert.strictEqual(rmRes.ok, true, "Remove Core must work cleanly for Antimatter Core");
+  assert(DS.inventory.items.some((it) => it.kind === "antimatter_core"), "Removed Antimatter Core must return to Inventory");
+
+  // Verify upgraded Kraken-Sub: sculpted Kraken with 8 tentacles, Acid Aura, Anti-Air Shooters & C Whirlpool!
+  const kSub = DS.KrakenSub3D(scene, 101, null);
+  assert(kSub && kSub.isKrakenSub && kSub.krakenParts && kSub.krakenParts.tentacles.length === 8, "Kraken-Sub must have 8 sculpted tentacles");
+  assert(kSub.krakenParts.acidRing && kSub.krakenParts.whirlpoolRing, "Kraken-Sub must have Acid Aura & Whirlpool ring");
+  fakeView._activeAircraft = kSub;
+  assert.strictEqual(bossMgr.krakenSub.fireAntiAirVolley(kSub, fakeView), true, "Kraken-Sub Q must fire Anti-Air Acid Shooters");
+  assert.strictEqual(bossMgr.krakenSub.acidBolts.length, 3, "Anti-Air volley must launch 3 acid/plasma bolts");
+  assert.strictEqual(bossMgr.krakenSub.triggerWhirlpool(fakeView), true, "Kraken-Sub C must unleash Abyssal Whirlpool");
+  assert(kSub.whirlpoolTimer > 0 && kSub.krakenParts.whirlpoolRing.visible, "Whirlpool ring must activate on C");
 });
 
 // Summary

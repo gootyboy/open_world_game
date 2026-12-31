@@ -148,8 +148,10 @@
       if (bBtn) {
         const lv1Done = Boolean(DS.bossProgress && DS.bossProgress.isLv1Defeated());
         const lv2Done = Boolean(DS.bossProgress && DS.bossProgress.isLv2Defeated());
+        const lv3Done = Boolean(DS.bossProgress && DS.bossProgress.isLv3Defeated && DS.bossProgress.isLv3Defeated());
         bBtn.classList.toggle("active", fullmapKrakenMode);
-        if (lv2Done) { bBtn.textContent = "🏆 Bosses Defeated"; bBtn.disabled = true; bBtn.style.opacity = "0.5"; }
+        if (lv3Done) { bBtn.textContent = "🏆 Earth Bosses Defeated"; bBtn.disabled = true; bBtn.style.opacity = "0.5"; }
+        else if (lv2Done) { bBtn.textContent = "🛸 Spawn Lv.3 Boss"; bBtn.disabled = false; bBtn.style.opacity = ""; }
         else if (lv1Done) { bBtn.textContent = fullmapKrakenMode ? "🐙 Place Kraken..." : "🐙 Spawn Lv.2 Kraken"; bBtn.disabled = false; bBtn.style.opacity = ""; }
         else { bBtn.textContent = "💀 Spawn Lv.1 Boss"; bBtn.disabled = false; bBtn.style.opacity = ""; }
       }
@@ -389,7 +391,14 @@
         if (!DS.bossManager) DS.bossManager = new DS.BossManager(view3d.scene);
         const lv1Done = Boolean(DS.bossProgress && DS.bossProgress.isLv1Defeated());
         const lv2Done = Boolean(DS.bossProgress && DS.bossProgress.isLv2Defeated());
-        if (lv2Done) return;
+        const lv3Done = Boolean(DS.bossProgress && DS.bossProgress.isLv3Defeated && DS.bossProgress.isLv3Defeated());
+        if (lv3Done) return;
+        if (lv2Done) {
+          const res3 = DS.bossManager.alien ? DS.bossManager.alien.spawnLevel3Boss(view3d, false) : { ok: false, reason: "Lv.3 Boss unavailable" };
+          if (!res3.ok && dom.fullmapHover) dom.fullmapHover.textContent = res3.reason;
+          else closeFullMap();
+          return;
+        }
         if (lv1Done) {
           fullmapKrakenMode = !fullmapKrakenMode;
           krakenPreviewLonLat = null;

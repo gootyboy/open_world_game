@@ -448,6 +448,9 @@
         v.armorHp = cfgHp;
         v.maxArmorHp = cfgHp;
         v.setScale(Math.max(0.40, Math.min(1.15, pScale * 2.5)));
+      } else if (kind === "alien_spaceship" && DS.AlienSpaceship3D) {
+        v = DS.AlienSpaceship3D(this.scene, view3d.airports._nextId++, null);
+        v.setScale(Math.max(0.45, Math.min(1.25, pScale * 2.6)));
       } else if (kind === "laser_tank" && DS.PlayerLaserTank3D) {
         v = DS.PlayerLaserTank3D(this.scene, view3d.airports._nextId++, null);
         v.setScale(Math.max(0.42, Math.min(1.15, pScale * 2.5)));
@@ -467,6 +470,10 @@
     spawnVehicleForPlayer(kind, view3d) {
       if (kind === "kraken_bait") {
         if (DS.bossManager && DS.bossManager.kraken) DS.bossManager.kraken.dropBaitAtPlayer(view3d);
+        return true;
+      }
+      if (kind === "alien_beacon") {
+        if (DS.bossManager && DS.bossManager.alien) DS.bossManager.alien.spawnLevel3Boss(view3d, true);
         return true;
       }
       if (!view3d || !view3d.airports || !view3d._playerPos) return null;
@@ -650,6 +657,9 @@
         k === "restore_mega_nuke" ? "🌍" :
         k === "uranium_core" ? "🟢" :
         k === "plutonium_core" ? "🔵" :
+        k === "antimatter_core" ? "🟣" :
+        k === "alien_beacon" ? "📡" :
+        k === "alien_spaceship" ? "🛸" :
         k === "laser_tank" ? "🔴" :
         k === "carrier_player" ? "🛳️" :
         k === "kraken_bait" ? "🥩" :
@@ -736,22 +746,29 @@
 
   DS.applyVehicleEnhancement = function (veh, kind) {
     if (!veh || veh._enhancedApplied) return;
-    const tier = DS.getVehicleEnhancement(kind || veh.kind || veh.type);
+    const tier = DS.getVehicleEnhancement(kind || veh.configKind || veh.kind || veh.type);
     if (!tier) return;
     veh._enhancedApplied = tier;
+    const isAnti = tier === "antimatter";
     const isPlut = tier === "plutonium";
-    const spdMul = isPlut ? 1.5 : 1.25;
-    const hpMul = isPlut ? 2.0 : 1.5;
-    const dmgAdd = isPlut ? 2 : 1;
-    if (veh.maxMph) veh.maxMph = Math.min(2000, Math.round(veh.maxMph * spdMul));
+    const spdMul = isAnti ? 1.20 : isPlut ? 1.5 : 1.25;
+    const hpMul = isAnti ? 1.35 : isPlut ? 2.0 : 1.5;
+    const mphCap = (kind || veh.configKind || veh.kind) === "alien_spaceship" ? 3600 : 2400;
+    if (veh.maxMph) veh.maxMph = Math.min(mphCap, Math.round(veh.maxMph * spdMul));
     if (veh.maxSpeed) veh.maxSpeed *= spdMul;
     if (veh.maxArmorHp) {
       veh.maxArmorHp = Math.round(veh.maxArmorHp * hpMul);
       veh.armorHp = veh.maxArmorHp;
     }
-    veh.weaponDamage = (veh.weaponDamage || 1) + dmgAdd;
+    if (isAnti) {
+      veh.weaponDamage = Math.round((veh.weaponDamage || 1) * 2.5);
+      veh.weaponDamageMult = Math.round((veh.weaponDamageMult || 1) * 2.5);
+    } else {
+      const dmgAdd = isPlut ? 2 : 1;
+      veh.weaponDamage = (veh.weaponDamage || 1) + dmgAdd;
+    }
     if (veh.label && !veh.label.includes("Enhanced")) {
-      veh.label = `${isPlut ? "🔵 Plutonium" : "🟢 Uranium"} ${veh.label}`;
+      veh.label = `${isAnti ? "🟣 Antimatter" : isPlut ? "🔵 Plutonium" : "🟢 Uranium"} ${veh.label}`;
     }
   };
 
@@ -760,18 +777,20 @@
     if (_vehicleEnhancements[kind]) {
       return { ok: false, reason: "Already enhanced! Each vehicle can only be enhanced ONCE." };
     }
-    const tier = coreKind === "plutonium_core" ? "plutonium" : coreKind === "uranium_core" ? "uranium" : null;
+    const tier = coreKind === "antimatter_core" ? "antimatter" : coreKind === "plutonium_core" ? "plutonium" : coreKind === "uranium_core" ? "uranium" : null;
     if (!tier) return { ok: false, reason: "Invalid core type" };
     if (!DS.inventory || !DS.inventory.removeOne(coreKind)) {
-      return { ok: false, reason: `You don't have a ${tier === "plutonium" ? "Plutonium" : "Uranium"} Core!` };
+      const labelName = tier === "antimatter" ? "Antimatter" : tier === "plutonium" ? "Plutonium" : "Uranium";
+      return { ok: false, reason: `You don't have a ${labelName} Core!` };
     }
     _vehicleEnhancements[kind] = tier;
     try { global.localStorage.setItem(ENHANCE_STORAGE_KEY, JSON.stringify(_vehicleEnhancements)); } catch (_e) {}
     if (activeVeh) DS.applyVehicleEnhancement(activeVeh, kind);
     if (view3d && view3d.warZones && view3d.warZones.onWarAlert) {
+      const desc = tier === "antimatter" ? "2.5× Dmg, +35% HP, +20% Speed" : tier === "plutonium" ? "+50% Speed, +100% HP, +2× Dmg" : "+25% Speed, +50% HP, +1× Dmg";
       view3d.warZones.onWarAlert({
         type: "end",
-        text: `⚡ ENHANCED WITH ${tier.toUpperCase()} CORE! (+${tier === "plutonium" ? "50% Speed, +100% HP, +2× Dmg" : "25% Speed, +50% HP, +1× Dmg"})`,
+        text: `⚡ ENHANCED WITH ${tier.toUpperCase()} CORE! (${desc})`,
       });
     }
     return { ok: true, tier };
@@ -785,23 +804,27 @@
     const tier = _vehicleEnhancements[kind];
     delete _vehicleEnhancements[kind];
     try { global.localStorage.setItem(ENHANCE_STORAGE_KEY, JSON.stringify(_vehicleEnhancements)); } catch (_e) {}
-    const coreKind = tier === "plutonium" ? "plutonium_core" : "uranium_core";
-    const coreLabel = tier === "plutonium"
-      ? "🔵 Plutonium Core (Enhance Vehicle or Sell 30,000 🪙)"
-      : "🟢 Uranium Core (Enhance Vehicle or Sell 10,000 🪙)";
+    const coreKind = tier === "antimatter" ? "antimatter_core" : tier === "plutonium" ? "plutonium_core" : "uranium_core";
+    const coreLabel = tier === "antimatter"
+      ? "🟣 Antimatter Core (2.5× Dmg · +35% HP · +20% Speed)"
+      : tier === "plutonium"
+        ? "🔵 Plutonium Core (Enhance Vehicle or Sell 30,000 🪙)"
+        : "🟢 Uranium Core (Enhance Vehicle or Sell 10,000 🪙)";
     if (DS.inventory && DS.inventory.add) DS.inventory.add(coreKind, coreLabel);
     if (view3d && view3d.airports && view3d.airports.aircraft) {
       for (const v of view3d.airports.aircraft) {
         if (!v || (v.configKind || v.kind || v.type) !== kind) continue;
+        v._enhancedApplied = null;
         v.enhancedTier = null;
         v.enhancedSpeedMult = 1.0;
-        v.weaponDamageMult = kind === "laser_tank" ? 6 : kind === "kraken_sub" ? 7 : 1;
-        v.weaponColor = null;
-        v.radiationProof = kind === "rad_rover" || kind === "kraken_sub";
+        v.weaponDamageMult = kind === "alien_spaceship" ? 10 : kind === "laser_tank" ? 6 : kind === "kraken_sub" ? 7 : 1;
+        v.weaponDamage = v.weaponDamageMult;
+        v.weaponColor = kind === "alien_spaceship" ? 0xe879f9 : null;
+        v.radiationProof = kind === "rad_rover" || kind === "kraken_sub" || kind === "alien_spaceship";
         const baseHp = (DS.CONFIG && DS.CONFIG.armorHp && DS.CONFIG.armorHp[kind]) || v.maxArmorHp || 10;
         v.maxArmorHp = baseHp;
         v.armorHp = Math.min(v.armorHp || baseHp, baseHp);
-        if (v.label) v.label = v.label.replace(/^(🔵 Plutonium |🟢 Uranium )/, "");
+        if (v.label) v.label = v.label.replace(/^(🟣 Antimatter |🔵 Plutonium |🟢 Uranium )/, "");
       }
     }
     if (view3d && view3d.warZones && view3d.warZones.onWarAlert) {

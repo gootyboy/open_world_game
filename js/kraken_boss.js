@@ -45,42 +45,8 @@
   };
   DS.bossProgress = bossProgress;
 
-  // Player Reward Vehicle: ☢️ Abyssal Kraken-Sub
-  function createKrakenSub(scene, id, hubKey) {
-    const THREE = global.THREE;
-    const BaseCls = DS.StealthSub3D || DS.Submarine3D;
-    const v = new BaseCls(scene, id, hubKey);
-    v.kind = "kraken_sub";
-    v.configKind = "kraken_sub";
-    v.label = "Abyssal Kraken-Sub";
-    v.isMilitary = true;
-    v.hasWeapons = true;
-    v.radiationProof = true;
-    v.weaponDamage = 7;
-    v.weaponDamageMult = 7;
-    v.weaponColor = 0x39ff14;
-    v.maxMph = 340;
-    v.maxSpeed = 70;
-    v.maxArmorHp = 140;
-    v.armorHp = 140;
-
-    if (v.exteriorGroup) {
-      const bioMat = new THREE.MeshBasicMaterial({ color: 0x39ff14 });
-      const darkMat = new THREE.MeshStandardMaterial({ color: 0x062016, metalness: 0.78, roughness: 0.28 });
-      const spine = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.5, 4.4), darkMat);
-      spine.position.set(0, 0.95, 0);
-      v.exteriorGroup.add(spine);
-      for (let i = -2; i <= 2; i++) {
-        const rib = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.06, 6, 12), bioMat);
-        rib.position.set(0, 0.35, i * 0.95);
-        v.exteriorGroup.add(rib);
-      }
-      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 1), bioMat);
-      orb.position.set(0, 1.35, 0.9);
-      v.exteriorGroup.add(orb);
-    }
-    return v;
-  }
+  // Player Reward Vehicle: ☢️ Abyssal Kraken-Sub (defined in js/kraken_sub.js)
+  const createKrakenSub = DS.KrakenSub3D || function () { return null; };
 
   // Warship Deck Vehicle Carrying (load land vehicles onto Carrier / Destroyer / Cargo Ship!)
   const CARRIER_KINDS = new Set(["carrier_player", "destroyer_player", "cargo_ship"]);

@@ -99,11 +99,17 @@
       this._laserGeo.translate(0, 0, 0.5);
       this._shellGeo = new THREE.SphereGeometry(0.55, 8, 6);
       this.kraken = DS.KrakenBossManager ? new DS.KrakenBossManager(scene) : null;
+      this.krakenSub = DS.KrakenSubController ? new DS.KrakenSubController(scene) : null;
+      this.alien = DS.AlienBossManager ? new DS.AlienBossManager(scene) : null;
+      this.supernova = DS.AlienSupernovaManager ? new DS.AlienSupernovaManager(scene) : null;
+      this.finale = DS.AlienFinaleManager ? new DS.AlienFinaleManager(scene) : null;
+      DS.alienSupernova = this.supernova;
+      DS.alienFinale = this.finale;
       this.warshipDeck = DS.WarshipDeckManager ? new DS.WarshipDeckManager() : null;
     }
 
     isEngaged() {
-      return Boolean((this.boss && this.boss.engaged) || (this.kraken && this.kraken.isEngaged()));
+      return Boolean((this.boss && this.boss.engaged) || (this.kraken && this.kraken.isEngaged()) || (this.alien && this.alien.isEngaged()));
     }
 
     _buildBossMesh() {
@@ -325,6 +331,7 @@
     }
 
     retreat(view3d) {
+      if (this.alien && this.alien.boss && this.alien.boss.engaged) return this.alien.retreat(view3d);
       if (this.kraken && this.kraken.boss && this.kraken.boss.engaged) return this.kraken.retreat(view3d);
       if (!this.boss || !this.boss.engaged) return false;
       const penalty = DS.coins ? Math.min(10000, DS.coins.balance) : 0;
@@ -340,6 +347,7 @@
     }
 
     hitBossAt(sx, sy, sz, hitRad, dmg, view3d) {
+      if (this.alien && this.alien.boss && this.alien.hitBossAt(sx, sy, sz, hitRad, dmg, view3d)) return true;
       if (this.kraken && this.kraken.boss && this.kraken.hitBossAt(sx, sy, sz, hitRad, dmg, view3d)) return true;
       if (!this.boss || !this.boss.spawned3D) return false;
       for (let i = this.minions.length - 1; i >= 0; i--) {
@@ -528,6 +536,10 @@
       if (!focus || !view3d) return;
       if (this.warshipDeck) this.warshipDeck.update(dt, view3d);
       if (this.kraken) this.kraken.update(dt, view3d);
+      if (this.krakenSub) this.krakenSub.update(dt, view3d);
+      if (this.alien) this.alien.update(dt, focus, view3d);
+      if (this.supernova) this.supernova.update(dt, focus, view3d);
+      if (this.finale) this.finale.update(dt, focus, view3d);
       const laserTank = this.getPlayerLaserTank(view3d);
       if (laserTank) {
         this.playerSuperCharge = Math.min(30.0, this.playerSuperCharge + dt);
@@ -829,6 +841,8 @@
 
     drawOnMap(canvas, viewState, krakenPreview) {
       if (this.kraken && this.kraken.drawOnMap) this.kraken.drawOnMap(canvas, viewState, krakenPreview);
+      if (this.alien && this.alien.drawOnMap) this.alien.drawOnMap(canvas, viewState);
+      if (this.finale && this.finale.drawOnMap) this.finale.drawOnMap(canvas, viewState);
       if (!canvas || !this.boss) return;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
@@ -865,6 +879,8 @@
 
     drawOnCornerMinimap(canvas) {
       if (this.kraken && this.kraken.drawOnCornerMinimap) this.kraken.drawOnCornerMinimap(canvas);
+      if (this.alien && this.alien.drawOnCornerMinimap) this.alien.drawOnCornerMinimap(canvas);
+      if (this.finale && this.finale.drawOnCornerMinimap) this.finale.drawOnCornerMinimap(canvas);
       if (!canvas || !this.boss) return;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
@@ -879,6 +895,15 @@
       ctx.strokeStyle = "#ef4444";
       ctx.stroke();
       ctx.restore();
+    }
+
+    getExtraHudRows(view3d) {
+      const out = [];
+      if (this.krakenSub && this.krakenSub.getHudRows) out.push(...this.krakenSub.getHudRows(view3d));
+      if (this.alien && this.alien.getHudRows) out.push(...this.alien.getHudRows());
+      if (this.supernova && this.supernova.getHudRows) out.push(...this.supernova.getHudRows());
+      if (this.finale && this.finale.getHudRows) out.push(...this.finale.getHudRows(view3d));
+      return out;
     }
   }
 

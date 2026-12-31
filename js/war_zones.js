@@ -709,6 +709,7 @@
 
     update(dt, focus, view3d) {
       if (!this.enabled || !focus || !view3d) return;
+      if (DS.bossManager && DS.bossManager.alien && DS.bossManager.alien.isWarPaused()) return;
       this._time += dt;
       if (this._hitCooldown > 0) this._hitCooldown -= dt;
       const nowMs = Date.now();

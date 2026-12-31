@@ -129,12 +129,16 @@
     fireMilitaryWeapon() {
       const ac = this._activeAircraft;
       if (!ac || !this.warZones) return;
+      if (DS.bossManager && DS.bossManager.alien && DS.bossManager.alien.isPlayerEmpJammed()) return;
       const fwdX = Math.sin(ac.yaw);
       const fwdZ = Math.cos(ac.yaw);
       if (ac.isMilitary) {
         const pos = ac.root.position;
         const fwdY = ac.type === "tank" ? 0.14 : -Math.sin(ac.pitch || 0);
         this.warZones.firePlayerWeapon(pos.x, pos.y + 0.8 * ac.scale, pos.z, fwdX, fwdY, fwdZ, ac.type, this);
+        if (ac.isKrakenSub && DS.bossManager && DS.bossManager.krakenSub) {
+          DS.bossManager.krakenSub.fireAntiAirVolley(ac, this);
+        }
       }
       // Also fire any docked land vehicle's cannon/laser on a warship deck!
       const deckMgr = DS.bossManager && DS.bossManager.warshipDeck;
@@ -358,15 +362,15 @@
         // Pitch & climb / gentle descent for easy runway alignment
         let targetPitch = 0;
         if (ac.onGround) {
-          if (climbInput > 0 && ac.speed >= takeoffSpeed) {
+          if (climbInput > 0 && (ac.canHoverVtol || ac.speed >= takeoffSpeed)) {
             ac.onGround = false;
-            ac.velY = 8.5 * sc;
-            targetPitch = -0.24;
+            ac.velY = (ac.canHoverVtol ? 14.0 : 8.5) * sc;
+            targetPitch = ac.canHoverVtol ? -0.10 : -0.24;
           }
         } else {
-          targetPitch = -climbInput * 0.34;
-          const liftVel = climbInput * 21.0 * sc;
-          const stallSink = ac.speed < takeoffSpeed * 0.65 ? -6.5 * sc : 0;
+          targetPitch = -climbInput * (ac.canHoverVtol ? 0.22 : 0.34);
+          const liftVel = climbInput * (ac.canHoverVtol ? 28.0 : 21.0) * sc;
+          const stallSink = !ac.canHoverVtol && ac.speed < takeoffSpeed * 0.65 ? -6.5 * sc : 0;
           ac.velY += (liftVel + stallSink - ac.velY) * Math.min(1, dt * 4.2);
         }
         ac.pitch += (targetPitch - ac.pitch) * Math.min(1, dt * 4.8);

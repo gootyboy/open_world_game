@@ -168,9 +168,9 @@
       const row = document.createElement("div");
       row.className = "inv-item";
       const enh = DS.getVehicleEnhancement ? DS.getVehicleEnhancement(entry.kind) : null;
-      const enhTag = enh ? (enh === "plutonium" ? " [🔵 Plutonium]" : " [🟢 Uranium]") : "";
+      const enhTag = enh ? (enh === "antimatter" ? " [🟣 Antimatter]" : enh === "plutonium" ? " [🔵 Plutonium]" : " [🟢 Uranium]") : "";
       row.innerHTML = `<span>${entry.icon} ${entry.label}${enhTag} ×${entry.count}</span>`;
-      const isCore = entry.kind === "uranium_core" || entry.kind === "plutonium_core";
+      const isCore = entry.kind === "uranium_core" || entry.kind === "plutonium_core" || entry.kind === "antimatter_core";
       const isAnyNuke = entry.kind === "nuke" || entry.kind === "mega_nuke";
       const isRestore = String(entry.kind || "").startsWith("restore_");
       const isMed = entry.kind === "medpack" || entry.kind === "rad_away";
@@ -779,7 +779,7 @@
         return;
       }
       if (state.appMode === "play" && (e.key === "x" || e.key === "X") && view3d._activeAircraft && view3d._activeAircraft.isMilitary) { e.preventDefault(); if (view3d.deployMilitaryFlares) view3d.deployMilitaryFlares(); return; }
-      if (state.appMode === "play" && (e.key === "c" || e.key === "C") && DS.bossManager && DS.bossManager.getPlayerLaserTank && DS.bossManager.getPlayerLaserTank(view3d)) { e.preventDefault(); DS.bossManager.firePlayerSuperLaser(view3d); return; }
+      if (state.appMode === "play" && (e.key === "c" || e.key === "C")) { if (DS.alienFinale && DS.alienFinale.handleSpaceshipCKey && DS.alienFinale.handleSpaceshipCKey(view3d)) { e.preventDefault(); return; } if (DS.bossManager && DS.bossManager.krakenSub && DS.bossManager.krakenSub.triggerWhirlpool(view3d)) { e.preventDefault(); return; } if (DS.bossManager && DS.bossManager.getPlayerLaserTank && DS.bossManager.getPlayerLaserTank(view3d)) { e.preventDefault(); DS.bossManager.firePlayerSuperLaser(view3d); return; } }
       // Pressing H uses a Field Medpack (+50% HP)!
       if (state.appMode === "play" && (e.key === "h" || e.key === "H") && view3d.nukes && DS.inventory) {
         e.preventDefault();
@@ -821,7 +821,7 @@
       if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") { e.preventDefault(); view3d.setPlayKey("left", true); return; }
       if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") { e.preventDefault(); view3d.setPlayKey("right", true); return; }
       if (e.key === "Shift") { view3d.setPlayKey("shift", true); return; }
-      if (e.code === "Space" || e.key === " ") { e.preventDefault(); view3d.setPlayKey("jump", true); return; }
+      if (e.code === "Space" || e.key === " ") { e.preventDefault(); if (DS.alienSupernova && DS.alienSupernova.tryExitTrap && DS.alienSupernova.tryExitTrap(view3d)) return; view3d.setPlayKey("jump", true); return; }
       if (state.appMode === "play" && (e.key === "b" || e.key === "B")) {
         e.preventDefault();
         toggleInventory();
@@ -962,6 +962,7 @@
       if (mb) rows.push(`<div class="timer-pill timer-drop"><span>🏰 ${mb.name}</span><span class="timer-clock">${mb.hp}/${mb.maxHp} HP</span></div>`);
       if (eb) rows.push(`<div class="timer-pill timer-war"><span>🎯 ${eb.name}</span><span class="timer-clock">${eb.hp}/${eb.maxHp} HP</span></div>`);
     }
+    if (DS.bossManager && DS.bossManager.getExtraHudRows) rows.push(...DS.bossManager.getExtraHudRows(view3d));
     if (DS.bossManager && DS.bossManager.kraken && DS.bossManager.kraken.boss) { const kb = DS.bossManager.kraken.boss, kPct = Math.min(100, Math.round(((kb.superBar || 0) / 30) * 100)); rows.push(`<div class="timer-pill timer-war"><span>🐙 LV.2 ${kb.name}</span><span class="timer-clock">${kb.hp}/${kb.maxHp} HP</span></div><div class="timer-pill timer-surge" style="background:linear-gradient(90deg,rgba(57,255,20,0.4) ${kPct}%,rgba(15,23,42,0.85) ${kPct}%);"><span>🌀 Whirlpool Super</span><span class="timer-clock">${kb.superState === "active" ? "ACTIVE!" : `${kPct}%`}</span></div>`); }
     if (DS.bossManager && DS.bossManager.boss) {
       const b = DS.bossManager.boss, bClk = b.engaged ? `${b.hp}/${b.maxHp} HP` : `Leaves ${fmt(b.despawnMs - nowMs)}`;
