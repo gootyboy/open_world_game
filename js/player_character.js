@@ -440,6 +440,34 @@
       this.paddleGroup.position.set(0, 0.34, 0.44);
       this.torso.add(this.paddleGroup);
 
+      // 3D Parachute Canopy + Rigging Lines (deploys when self-destructing / bailing out of an airplane!)
+      this.parachuteGroup = new THREE.Group();
+      this.parachuteGroup.visible = false;
+      const canopyGeo = new THREE.SphereGeometry(2.15, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.48);
+      const canopyMat = new THREE.MeshLambertMaterial({ color: 0xef4444, side: THREE.DoubleSide });
+      const canopy = new THREE.Mesh(canopyGeo, canopyMat);
+      canopy.position.set(0, 4.1, -0.05);
+      this.parachuteGroup.add(canopy);
+      const stripeGeo = new THREE.TorusGeometry(2.12, 0.09, 6, 20);
+      stripeGeo.rotateX(Math.PI / 2);
+      const canopyRim = new THREE.Mesh(stripeGeo, new THREE.MeshLambertMaterial({ color: 0xf8fafc }));
+      canopyRim.position.set(0, 4.15, -0.05);
+      this.parachuteGroup.add(canopyRim);
+
+      const lineMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
+      const lineGeo = new THREE.CylinderGeometry(0.015, 0.015, 3.1, 4);
+      for (let k = 0; k < 6; k++) {
+        const ang = (k / 6) * Math.PI * 2;
+        const line = new THREE.Mesh(lineGeo, lineMat);
+        const rx = Math.cos(ang) * 0.95;
+        const rz = Math.sin(ang) * 0.95;
+        line.position.set(rx, 2.75, rz - 0.05);
+        line.rotation.z = Math.cos(ang) * 0.48;
+        line.rotation.x = -Math.sin(ang) * 0.48;
+        this.parachuteGroup.add(line);
+      }
+      this.root.add(this.parachuteGroup);
+
       this.rope = new ClimbingRope3D(scene);
       this.rope.setScale(this.charScale);
       this.scene.add(this.root);
@@ -497,6 +525,9 @@
       } = {}
     ) {
       const k = Math.min(1, dt * 11);
+      if (this.parachuteGroup) {
+        this.parachuteGroup.visible = state === "parachute";
+      }
 
       // Default target angles
       let pelvisY = 1.02;
@@ -545,6 +576,30 @@
         rLegX = 0.22 - s * 0.42 * activeAmp;
         lKneeX = 0.20 + Math.max(0, s) * 0.25 * activeAmp;
         rKneeX = 0.20 + Math.max(0, -s) * 0.25 * activeAmp;
+      } else if (state === "parachute") {
+        // Gentle parachute glide pose: hands raised holding risers, legs dangling in wind!
+        this.raftGroup.visible = false;
+        this.animTime += dt * 3.0;
+        const sway = Math.sin(this.animTime) * 0.08;
+        this.root.rotation.x = lerp(this.root.rotation.x, 0.08, Math.min(1, dt * 6));
+        this.root.rotation.z = lerp(this.root.rotation.z, sway, Math.min(1, dt * 6));
+        if (this.parachuteGroup) {
+          const inflate = Math.min(1, Math.max(0.2, raftProgress || 1));
+          this.parachuteGroup.scale.set(inflate, inflate, inflate);
+        }
+        pelvisY = 1.08;
+        torsoPitch = 0.06;
+        headPitch = 0.14;
+        lArmX = -2.65;
+        rArmX = -2.65;
+        lArmZ = 0.35;
+        rArmZ = -0.35;
+        lElbowX = -0.45;
+        rElbowX = -0.45;
+        lLegX = 0.12 + sway;
+        rLegX = -0.08 - sway;
+        lKneeX = 0.35;
+        rKneeX = 0.25;
       } else if (state === "jump") {
         // Unmistakable athletic leap / dive-jump pose (arms reaching up & forward, lead knee driven up, trail leg extended)
         this.raftGroup.visible = false;

@@ -190,6 +190,7 @@
         uFxEnabled: { value: 1.0 },
         uWhirlpool0: { value: new THREE.Vector4(0, 0, 1, 0) }, // (x, z, radius, active)
         uWhirlpool1: { value: new THREE.Vector4(0, 0, 1, 0) },
+        uNukeZone: { value: new THREE.Vector4(0, 0, 1, 0) }, // (wx, wz, worldRadius, active)
       },
       vertexShader: `
         attribute float aHeight;
@@ -203,6 +204,7 @@
         uniform float uFxEnabled;
         uniform vec4 uWhirlpool0;
         uniform vec4 uWhirlpool1;
+        uniform vec4 uNukeZone;
 
         varying float vHeight;
         varying float vSkirt;
@@ -309,6 +311,7 @@
         uniform float uFxEnabled;
         uniform vec4 uWhirlpool0;
         uniform vec4 uWhirlpool1;
+        uniform vec4 uNukeZone;
 
         varying float vHeight;
         varying float vSkirt;
@@ -437,6 +440,31 @@
                 // Subtle rocky mineral & crevice shading so cliffs & volcano slopes look rugged
                 baseColor *= 1.0 + (g2 * 0.07 + strata * 0.05) * rockMask;
                 specStrength = mix(specStrength, 0.04, rockMask);
+              }
+            }
+          }
+
+          // Severe 5-Nuke Apocalyptic Wasteland shader pass: glassed blackened ash on land + murky fallout sea on water!
+          if (uNukeZone.w > 0.5) {
+            float nd = length(vWorldPos.xz - uNukeZone.xy);
+            float nw = smoothstep(uNukeZone.z, uNukeZone.z * 0.80, nd);
+            if (nw > 0.005) {
+              bool isOceanWater = (fMode > 0.5 && fMode < 1.5 && h < fThr);
+              if (isOceanWater) {
+                float swirl = 0.5 + 0.5 * sin(vWorldPos.x * 0.45 + uTime * 0.8) * cos(vWorldPos.z * 0.42 - uTime * 0.6);
+                vec3 falloutSea = mix(vec3(0.06, 0.14, 0.11), vec3(0.16, 0.22, 0.10), swirl);
+                baseColor = mix(baseColor, falloutSea, nw * 0.82);
+                emissive += vec3(0.06, 0.22, 0.08) * nw * 0.22 * swirl;
+              } else {
+                vec2 np = vWorldPos.xz;
+                float ashNoise = 0.5 + 0.5 * sin(np.x * 0.85 + sin(np.y * 0.65) * 1.6) * cos(np.y * 0.92 - sin(np.x * 0.55));
+                vec3 charred = mix(vec3(0.06, 0.05, 0.05), vec3(0.17, 0.12, 0.09), ashNoise);
+                baseColor = mix(baseColor, charred, nw * 0.98);
+                specStrength *= (1.0 - nw * 0.9);
+                float crack = sin(np.x * 0.68 + sin(np.y * 0.54) * 2.0) * cos(np.y * 0.72 - cos(np.x * 0.58) * 1.6);
+                float fissure = smoothstep(0.76, 0.95, abs(crack));
+                float pulse = 0.62 + 0.38 * sin(uTime * 2.6 + np.x * 0.35 + np.y * 0.35);
+                emissive += vec3(1.0, 0.28, 0.02) * fissure * nw * 0.88 * pulse;
               }
             }
           }

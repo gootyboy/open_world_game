@@ -190,9 +190,9 @@
       this.camera = new THREE.PerspectiveCamera(50, w / h, 0.005, 3000);
       this.camera.position.set(0, 65, 85);
 
-      this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+      this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
       this.renderer.setSize(w, h);
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 3));
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       this.containerEl.appendChild(this.renderer.domElement);
 
       // Gradient Sky Dome so the infinite terrain melts seamlessly into the horizon
@@ -268,6 +268,32 @@
       if (DS.AirportManager3D) {
         this.airports = new DS.AirportManager3D(this.scene);
       }
+      if (DS.SeaportManager3D) {
+        this.seaports = new DS.SeaportManager3D(this.scene);
+      }
+      if (DS.AirportBeaconSystem) {
+        this.beacons = new DS.AirportBeaconSystem(this.scene);
+      }
+      if (DS.WarZoneManager) {
+        this.warZones = new DS.WarZoneManager(this.scene);
+      }
+      if (DS.WarVehicleSpawner) {
+        this.warVehicles = new DS.WarVehicleSpawner(this.scene);
+      }
+      if (DS.WarObjectivesManager) {
+        this.warObjectives = new DS.WarObjectivesManager(this.scene);
+      }
+      if (DS.WarshipManager3D) {
+        this.warships = new DS.WarshipManager3D(this.scene);
+      }
+      if (DS.WarAirbaseAI) this.warAirbase = new DS.WarAirbaseAI(this.scene);
+      if (DS.WorldCityManager3D) this.cities = new DS.WorldCityManager3D(this.scene);
+      if (DS.WorldLandmarkManager3D) this.landmarks = new DS.WorldLandmarkManager3D(this.scene);
+      if (DS.NuclearBombManager) this.nukes = new DS.NuclearBombManager(this.scene);
+      if (DS.worldPersistence) DS.worldPersistence.restoreIntoView(this);
+      if (DS.NavigationGPS3D) {
+        this.gps = new DS.NavigationGPS3D(this.scene);
+      }
 
       // Spawn target beacon (visible while selecting spawn point in Play Mode)
       this._raycaster = new THREE.Raycaster();
@@ -319,6 +345,10 @@
         this._animId = requestAnimationFrame(tick);
         const dt = Math.min(0.05, Math.max(0.001, ((now || performance.now()) - this._lastFrameTime) / 1000));
         this._lastFrameTime = now || performance.now();
+        if (this._gamePaused) {
+          if (this.renderer && this.scene && this.camera) this.renderer.render(this.scene, this.camera);
+          return;
+        }
         this._fxTime += dt;
 
         if (this.smoothMaterial) {
@@ -344,14 +374,17 @@
           }
         }
 
-        // Stream up to 2 queued unique chunks per frame so infinite exploration never stutters
+        // Stream 1 queued unique chunk every 2 frames while flying (or 1/frame while loading) for buttery 60 FPS!
         if (this._isActiveInfinite && this._chunkQueue.length > 0) {
-          const budget = 2;
-          for (let i = 0; i < budget && this._chunkQueue.length > 0; i++) {
+          this._streamTick = (this._streamTick || 0) + 1;
+          if (!this._activeAircraft || this._streamTick % 2 === 0) {
             const [qtx, qtz] = this._chunkQueue.shift();
             this._ensureChunk(qtx, qtz);
+            if (this.airports) this.airports.syncAirports(this);
+            if (this.onChunkStreamProgress) {
+              this.onChunkStreamProgress(this._chunkQueue.length, this._chunkBatchTotal || 8);
+            }
           }
-          if (this.airports) this.airports.syncAirports(this);
         }
 
         const focus =
@@ -368,8 +401,26 @@
         if (this.effects) {
           this.effects.update(dt, focus);
         }
-        if (this.airports) {
-          this.airports.update(dt, this._activeAircraft, focus, this);
+        if (this._gameWorldEnabled !== false) {
+          if (this.airports) this.airports.update(dt, this._activeAircraft, focus, this);
+          if (this.seaports && focus) this.seaports.update(dt, focus, this);
+          if (this.beacons) this.beacons.update(dt, focus, this);
+          if (this.warZones && focus) this.warZones.update(dt, focus, this);
+          if (this.warVehicles && focus) this.warVehicles.update(dt, focus, this);
+          if (this.warObjectives && focus) this.warObjectives.update(dt, focus, this);
+          if (this.warships && focus) this.warships.update(dt, focus, this);
+          if (this.warAirbase && focus) this.warAirbase.update(dt, focus, this);
+          if (this.cities && focus) this.cities.update(dt, focus, this);
+          if (this.landmarks && focus) this.landmarks.update(dt, focus, this);
+          if (this.nukes && focus) this.nukes.update(dt, focus, this);
+          if (this.gps && focus) {
+            const gpsInfo = this.gps.update(dt, focus, this._activeAircraft, this);
+            if (this.onGpsUpdate) this.onGpsUpdate(gpsInfo);
+          }
+        }
+        if (this.onWorldPosUpdate && focus) {
+          const yaw = this.playModeState === "playing" ? this._playerYaw || 0 : 0;
+          this.onWorldPosUpdate(focus.x, focus.z, yaw, this._tileSpan || 64);
         }
 
         // Keep sky dome & distant sun centered on camera so horizon never moves closer
@@ -430,13 +481,19 @@
       }
       needed.sort((a, b) => a.dist2 - b.dist2);
 
-      // Build immediately adjacent ring (dist2 <= 2) synchronously if forced, queue outer chunks
+      // Build only the immediate center chunk synchronously if forced; stream outer chunks smoothly 1/frame
       this._chunkQueue = [];
       for (const item of needed) {
-        if (force && item.dist2 <= 2) {
+        if (force && item.dist2 === 0) {
           this._ensureChunk(item.tx, item.tz);
         } else {
           this._chunkQueue.push([item.tx, item.tz]);
+        }
+      }
+      if (force) {
+        this._chunkBatchTotal = Math.max(1, this._chunkQueue.length);
+        if (this.onChunkStreamProgress) {
+          this.onChunkStreamProgress(this._chunkQueue.length, this._chunkBatchTotal);
         }
       }
     }
@@ -478,14 +535,17 @@
 
       const THREE = global.THREE;
       const { terrain3d, smooth, smoothPasses } = params;
-      const chunkHMap = DS.chunkDiamondSquare(
-        terrain3d.size,
-        terrain3d.roughness,
-        this._worldSeed,
-        tx,
-        tz,
-        terrain3d.heightMap
-      );
+      const chunkHMap =
+        terrain3d.biome && terrain3d.biome.generateChunkHeightMap
+          ? terrain3d.biome.generateChunkHeightMap(terrain3d.size, tx, tz)
+          : DS.chunkDiamondSquare(
+              terrain3d.size,
+              terrain3d.roughness,
+              this._worldSeed,
+              tx,
+              tz,
+              terrain3d.heightMap
+            );
 
       const chunkTerrain = {
         size: terrain3d.size,
@@ -754,6 +814,37 @@
     }
 
     /**
+     * Fast-travels the camera (or explorer) cleanly to any world (wx, wz) coordinate.
+     */
+    teleportToWorldXZ(wx, wz) {
+      if (!this.isInitialized) return;
+      if (this._isActiveInfinite && this._tileSpan > 0) {
+        this._recenterInfiniteTiles(wx, wz, true);
+      }
+      const surfY = this.sampleRenderedSurfaceY(wx, wz);
+      const y = surfY !== null ? surfY : 4.0;
+      if (this.playModeState === "playing" && this.player) {
+        this._activeAircraft = null;
+        this._inAir = false;
+        this._raftState = "none";
+        this._ropeState = "none";
+        this.player.root.visible = true;
+        this._playerPos.set(wx, y, wz);
+        this.player.root.position.copy(this._playerPos);
+        this._snapThirdPersonCamera();
+      } else if (this.controls) {
+        const ws = this._lastWorldSize || 65;
+        const dist = Math.max(24, ws * 0.85);
+        this.controls.target.set(wx, y + 3.0, wz);
+        this.camera.position.set(wx + dist * 0.55, y + dist * 0.55, wz + dist * 0.55);
+        this.controls.update();
+      }
+      if (this.airports) {
+        this.airports.syncAirports(this);
+      }
+    }
+
+    /**
      * Renders the 3D terrain either as a smooth continuous heightfield mesh (default)
      * or as blocky voxel columns (exact Panda3D port).
      * When infinite === true (and no shape filter is active), streams UNIQUE border-stitched
@@ -771,6 +862,7 @@
 
       this._clearAllChunks();
       if (this.airports) this.airports.clear();
+      if (this.gps) this.gps.clearRoute();
       this._activeAircraft = null;
       this._worldSeed = Math.floor(Math.random() * 0x7fffffff) || 1337;
 
@@ -790,8 +882,8 @@
       let triCount = 0;
 
       if (useInfinite) {
-        // Stream UNIQUE chunks (5x5 for size <= 129, 3x3 for larger grids)
-        this._chunkRadius = terrain3d.size > 129 ? 1 : 2;
+        // Stream 3x3 unique chunks around focus (64% fewer triangles & 3x faster streaming with seamless fog horizon!)
+        this._chunkRadius = 1;
         this._activeRenderParams = { terrain3d, smooth, smoothPasses };
 
         const focusX = this.playModeState === "playing" && this._playerPos ? this._playerPos.x : this.controls ? this.controls.target.x : 0;
@@ -803,9 +895,9 @@
           this._heightData = centerChunk.heightData;
         }
 
-        // Start fog slightly closer so the outer generated chunk perimeter melts completely into the horizon
-        const fogNear = tileSpan * Math.max(0.80, this._chunkRadius - 0.55);
-        const fogFar = tileSpan * (this._chunkRadius + 0.12);
+        // Smooth edge-only horizon fog matching 3x3 chunk radius so the world still looks completely infinite
+        const fogNear = tileSpan * 0.72;
+        const fogFar = tileSpan * 1.38;
         if (this.smoothMaterial) {
           this.smoothMaterial.uniforms.uFogEnabled.value = 1.0;
           this.smoothMaterial.uniforms.uFogNear.value = fogNear;

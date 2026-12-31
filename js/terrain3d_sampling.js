@@ -9,6 +9,56 @@
   const DS = (global.DiamondSquare = global.DiamondSquare || {});
 
   Object.assign(DS.Terrain3DView.prototype, {
+    setGameWorldEnabled(enabled) {
+      this._gameWorldEnabled = Boolean(enabled);
+      const groups = [
+        this.airports, this.seaports, this.beacons, this.warZones, this.warVehicles,
+        this.warObjectives, this.warships, this.warAirbase, this.cities, this.landmarks,
+        this.nukes, this.nukes && this.nukes.wastelandDrops, this.nukes && this.nukes.wastelandHazards, this.gps,
+      ];
+      for (const sys of groups) {
+        if (sys && sys.group) sys.group.visible = this._gameWorldEnabled;
+      }
+      if (this.airports && this.airports.setEnabled) this.airports.setEnabled(this._gameWorldEnabled);
+      if (this.warZones && this.warZones.setEnabled) this.warZones.setEnabled(this._gameWorldEnabled);
+      if (this.cities) this.cities.enabled = this._gameWorldEnabled;
+      if (this.landmarks) this.landmarks.enabled = this._gameWorldEnabled;
+      if (!this._gameWorldEnabled && this.smoothMaterial && this.smoothMaterial.uniforms) {
+        const u = this.smoothMaterial.uniforms;
+        if (u.uNukeZone) u.uNukeZone.value.set(0, 0, 1, 0);
+        if (u.uFogNear) u.uFogNear.value = 120.0;
+        if (u.uFogFar) u.uFogFar.value = 160.0;
+        if (this.updateSun) this.updateSun();
+      }
+    },
+
+    setPauseReason(reason, active) {
+      if (!this._pauseReasons) this._pauseReasons = new Set();
+      const wasPaused = this._pauseReasons.size > 0;
+      if (active) this._pauseReasons.add(reason);
+      else this._pauseReasons.delete(reason);
+      const isPaused = this._pauseReasons.size > 0;
+      if (!wasPaused && isPaused) {
+        this._pauseStartMs = Date.now();
+      } else if (wasPaused && !isPaused && this._pauseStartMs) {
+        const pausedMs = Math.max(0, Date.now() - this._pauseStartMs);
+        this._pauseStartMs = 0;
+        if (this.warZones && this.warZones.wars) {
+          for (const w of this.warZones.wars) {
+            w.startMs += pausedMs;
+            w.endMs += pausedMs;
+          }
+        }
+        if (DS.wastelandDrops && Array.isArray(DS.wastelandDrops.drops)) {
+          for (const d of DS.wastelandDrops.drops) {
+            if (d.expiresMs) d.expiresMs += pausedMs;
+          }
+        }
+      }
+      this._gamePaused = isPaused;
+      return isPaused;
+    },
+
     _resolveChunkAndLocal(wx, wz) {
       if (this._isActiveInfinite && this._tileSpan > 0) {
         const span = this._tileSpan;
@@ -77,6 +127,25 @@
         const pad = this.airports.findPadSurfaceAt(wx, wz);
         if (pad && pad.y > surfY) surfY = pad.y;
       }
+      if (this.seaports && this.seaports.findPierSurfaceAt) {
+        const pier = this.seaports.findPierSurfaceAt(wx, wz);
+        if (pier && pier.y > surfY) surfY = pier.y;
+      }
+      if (this.findCarrierDeckAt) {
+        const deck = this.findCarrierDeckAt(wx, wz, false);
+        if (deck && deck.y > surfY) surfY = deck.y;
+      }
+      // Keep explorer's boots flush ON TOP of terrain-conforming city sidewalks & asphalt streets!
+      if (this.cities && this.cities.cities) {
+        for (const city of this.cities.cities.values()) {
+          if (city.group && !city.group.visible) continue;
+          const r = city.boundRadius || 40;
+          if (Math.abs(wx - city.x) <= r && Math.abs(wz - city.z) <= r) {
+            surfY += 0.065;
+            break;
+          }
+        }
+      }
       return surfY;
     },
 
@@ -85,6 +154,17 @@
      * (water / lava / dry land) at any world (wx, wz).
      */
     sampleFluidInfo(wx, wz) {
+      // Solid concrete Airports, Helipads, Parking Lots & Seaport Piers are ALWAYS dry solid ground!
+      if (this.airports && this.airports.findPadSurfaceAt(wx, wz)) {
+        return { inFluid: false, fluidType: null, regionFluidType: null, normH: 0.5, threshold: 0.30, waterOpenness: 0, regionName: null };
+      }
+      if (this.seaports && this.seaports.findPierSurfaceAt && this.seaports.findPierSurfaceAt(wx, wz)) {
+        return { inFluid: false, fluidType: null, regionFluidType: null, normH: 0.5, threshold: 0.30, waterOpenness: 0, regionName: null };
+      }
+      if (this.findCarrierDeckAt && this.findCarrierDeckAt(wx, wz, false)) {
+        return { inFluid: false, fluidType: null, regionFluidType: null, normH: 0.5, threshold: 0.30, waterOpenness: 0, regionName: null };
+      }
+
       const resolved = this._resolveChunkAndLocal(wx, wz);
       if (!resolved || !resolved.hd.normHeights) {
         return { inFluid: false, fluidType: null, regionFluidType: null, normH: 0.5, threshold: 0.30, waterOpenness: 0, regionName: null };

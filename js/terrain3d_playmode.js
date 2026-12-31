@@ -16,8 +16,7 @@
      * (~0.075 world units tall = 1.75m human against real-life scale mountains).
      */
     _computePlayerScale() {
-      const hd = this._heightData;
-      const terrainScale = hd ? hd.step * 2 : 1.0;
+      const terrainScale = this._tileSpan ? this._tileSpan / 64.0 : 1.0;
       return Math.max(0.02, Math.min(1.5, 0.1575 * terrainScale));
     },
 
@@ -114,7 +113,7 @@
       this._midAirRaftProgress = 0;
       this._jumpQueued = false;
       this._smoothSlopeRad = 0;
-      this._playKeys = { up: false, down: false, left: false, right: false, shift: false, jump: false };
+      this._playKeys = { up: false, down: false, left: false, right: false, shift: false, jump: false, reverse: false };
 
       this.playModeState = "playing";
       this.containerEl.classList.remove("cursor-point-select");
@@ -319,6 +318,7 @@
 
     _updatePlayMode(dt) {
       if (!this.player) return;
+      if (this._updateDoomedAircraft) this._updateDoomedAircraft(dt);
 
       // Delegate to Airplane / Helicopter flight physics if boarded!
       if (this._activeAircraft && this._updateFlightMode) {
@@ -423,18 +423,31 @@
         }
       }
 
-      // 0) Airborne Jump & Mountain Free-Fall Physics (with mid-air raft deployment over lava/water!)
+      // 0) Airborne Jump, Parachute Glide & Mountain Free-Fall Physics
       if (this._inAir) {
-        const gravity = 28.0 * s;
-        this._velY -= gravity * dt;
+        if (this._parachuteOpen) {
+          this._parachuteDeploy = Math.min(1, (this._parachuteDeploy || 0) + dt / 0.45);
+          const termVy = -13.5 * s;
+          this._velY = Math.max(termVy, this._velY - 22.0 * s * dt);
+          // Apply decaying explosion shockwave wind gust pushing the parachute!
+          if (this._blastWindTimer > 0) {
+            this._blastWindTimer = Math.max(0, this._blastWindTimer - dt);
+            const wf = this._blastWindTimer / 2.4;
+            this._airVelX += (this._blastWindX || 0) * wf * dt;
+            this._airVelZ += (this._blastWindZ || 0) * wf * dt;
+          }
+        } else {
+          const gravity = 28.0 * s;
+          this._velY -= gravity * dt;
+        }
 
-        // Gentle mid-air steering with arrow keys
+        // Gentle mid-air / parachute canopy steering with arrow keys
         if (moveDir !== 0) {
-          const airAccel = 14.0 * s * dt;
+          const airAccel = (this._parachuteOpen ? 22.0 : 14.0) * s * dt;
           this._airVelX += fwdX * moveDir * airAccel;
           this._airVelZ += fwdZ * moveDir * airAccel;
         }
-        const drag = Math.exp(-dt * 0.45);
+        const drag = Math.exp(-dt * (this._parachuteOpen ? 1.8 : 0.45));
         this._airVelX *= drag;
         this._airVelZ *= drag;
 
@@ -454,9 +467,11 @@
           : { dy: 0, vy: 0, crestFactor: 0 };
         const landingY = (groundBelow !== null ? groundBelow : this._playerPos.y) + waveBelow.dy;
 
-        // If falling toward lava or water, pull the inflatable raft out of the backpack in mid-air
-        // (unless the explorer just escaped a whirlpool without a raft -> lands swimming!)
-        if (fluidBelow.inFluid && !this._raftLostToWhirlpool && (this._velY < 2.0 * s || this._midAirRaftProgress > 0)) {
+        const isRealWorld = Boolean(this._heightData && this._heightData.biomeObj && this._heightData.biomeObj.isRealWorld);
+        if (this._parachuteOpen) {
+          animState = "parachute";
+          raftProgress = this._parachuteDeploy || 1;
+        } else if (fluidBelow.inFluid && !isRealWorld && !this._raftLostToWhirlpool && (this._velY < 2.0 * s || this._midAirRaftProgress > 0)) {
           this._activeFluidType = fluidBelow.fluidType;
           this._midAirRaftProgress = Math.min(1, this._midAirRaftProgress + dt / 0.65);
           raftProgress = this._midAirRaftProgress;
@@ -471,12 +486,12 @@
           const impact = Math.abs(this._velY);
           this._playerPos.y = landingY;
           this._inAir = false;
+          this._parachuteOpen = false;
           this._velY = 0;
 
           if (fluidBelow.inFluid) {
             this._activeFluidType = fluidBelow.fluidType;
-            if (this._raftLostToWhirlpool) {
-              // Landed in water after escaping whirlpool -> swim until reaching land!
+            if (this._raftLostToWhirlpool || isRealWorld) {
               this._raftState = "none";
             } else {
               this._raftState = this._midAirRaftProgress >= 0.45 ? "rafting" : "deploying";
@@ -510,8 +525,8 @@
         if (this._raftJumpCooldown > 0) this._raftJumpCooldown -= dt;
         if (this._wpEscapeCooldown > 0) this._wpEscapeCooldown -= dt;
 
-        // Detect entering an active ocean whirlpool's wide outer current (starts pulling from 1.95x radius!)
-        if (!this._raftLostToWhirlpool && !this._activeWhirlpool && this._wpEscapeCooldown <= 0 && this.effects && this.effects.whirlpools) {
+        const isRealWorldWater = Boolean(this._heightData && this._heightData.biomeObj && this._heightData.biomeObj.isRealWorld);
+        if (!isRealWorldWater && !this._raftLostToWhirlpool && !this._activeWhirlpool && this._wpEscapeCooldown <= 0 && this.effects && this.effects.whirlpools) {
           for (const wp of this.effects.whirlpools) {
             const distWp = Math.hypot(this._playerPos.x - wp.x, this._playerPos.z - wp.z);
             if (distWp < wp.radius * 1.95) {
@@ -583,8 +598,8 @@
               this.effects.emitRaftSplash(this._playerPos.x, this._playerPos.y, this._playerPos.z, "water", s, 2.0);
             }
           }
-        } else if (this._raftLostToWhirlpool) {
-          // Swimming in water after escaping the whirlpool (until reaching solid land!)
+        } else if (this._raftLostToWhirlpool || isRealWorldWater) {
+          // Swimming in water (always in Real World mode, or after escaping a whirlpool in Mix mode)
           animState = "swim";
           this._raftState = "none";
           if (moveDir !== 0) {
@@ -845,7 +860,7 @@
           }
 
           if (this._ropeState === "none" && moveDir !== 0) {
-            const baseSpeed = (this._playKeys.shift ? 42.0 : 16.0) * s;
+            const baseSpeed = (this._playKeys.shift ? 32.0 : 16.0) * s;
             const slopeFactor = Math.max(0.65, Math.min(1.15, 1.0 - slopeRad * 0.35));
             const speed = baseSpeed * slopeFactor * (moveDir < 0 ? 0.65 : 1.0);
             const stepX = this._playerPos.x + fwdX * moveDir * speed * dt;
@@ -861,6 +876,7 @@
         }
       }
 
+      if (this.resolveSolidCollisions) this.resolveSolidCollisions(this._playerPos, 0.55 * s);
       // Apply transform & animate explorer
       this.player.root.position.copy(this._playerPos);
       this.player.root.rotation.y = this._playerYaw;

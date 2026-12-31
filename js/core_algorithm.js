@@ -215,7 +215,10 @@
    * Generates a UNIQUE seeded Diamond-Square chunk for tile (tx, tz) that stitches
    * seamlessly (zero cliff seams) to all 4 neighboring chunks and to centerHeightMap at (0, 0).
    */
-  function chunkDiamondSquare(size, roughness, worldSeed, tx, tz, centerHeightMap = null) {
+  function chunkDiamondSquare(size, roughness, worldSeed, tx, tz, centerHeightMap = null, wrapX = 0) {
+    if (wrapX > 0) {
+      tx = ((tx % wrapX) + wrapX) % wrapX;
+    }
     if (tx === 0 && tz === 0 && centerHeightMap) {
       return centerHeightMap;
     }
@@ -224,6 +227,7 @@
     const span = size - 1;
     const n = Math.ceil(Math.log2(span));
     const validSize = (1 << n) + 1;
+    const txNext = wrapX > 0 ? (tx + 1) % wrapX : tx + 1;
 
     // Seed unique PRNG for this chunk's interior
     const chunkSeed =
@@ -234,9 +238,9 @@
     // 1) Run full seeded Diamond-Square for unique interior fractal relief
     const hMap = createArray2D(validSize, validSize);
     hMap[0][0] = hashInt(tx, tz, worldSeed);
-    hMap[0][validSize - 1] = hashInt(tx + 1, tz, worldSeed);
+    hMap[0][validSize - 1] = hashInt(txNext, tz, worldSeed);
     hMap[validSize - 1][0] = hashInt(tx, tz + 1, worldSeed);
-    hMap[validSize - 1][validSize - 1] = hashInt(tx + 1, tz + 1, worldSeed);
+    hMap[validSize - 1][validSize - 1] = hashInt(txNext, tz + 1, worldSeed);
 
     let step = validSize - 1;
     let s = roughness;
@@ -293,8 +297,10 @@
     const leftEdge = new Float64Array(size);
     const rightEdge = new Float64Array(size);
 
+    const wxPeriod = wrapX > 0 ? wrapX * span : 0;
     for (let i = 0; i < size; i++) {
-      const wx = tx * span + i;
+      const wxRaw = tx * span + i;
+      const wx = wxPeriod > 0 ? ((wxRaw % wxPeriod) + wxPeriod) % wxPeriod : wxRaw;
       const wz = tz * span + i;
 
       // Top edge (y = 0, touches (tx, tz - 1))
@@ -322,7 +328,7 @@
       if (centerHeightMap && tx === -1 && tz === 0) {
         rightEdge[i] = centerHeightMap[i][0];
       } else {
-        rightEdge[i] = sampleBorderNoise(wz, tx + 1, false, worldSeed);
+        rightEdge[i] = sampleBorderNoise(wz, txNext, false, worldSeed);
       }
     }
 
@@ -337,9 +343,9 @@
       return hashInt(cx * 17, cz * 17, worldSeed + 4242);
     };
     const cTL = cornerVal(tx, tz);
-    const cTR = cornerVal(tx + 1, tz);
+    const cTR = cornerVal(txNext, tz);
     const cBL = cornerVal(tx, tz + 1);
-    const cBR = cornerVal(tx + 1, tz + 1);
+    const cBR = cornerVal(txNext, tz + 1);
 
     // Smoothly reconcile procedural border ends to exact corner heights
     // (skip edges copied directly from centerHeightMap since they already match its exact corners!)

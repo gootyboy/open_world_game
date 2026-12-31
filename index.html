@@ -3,14 +3,58 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Diamond Square — 3D Mix World</title>
+  <title>Diamond Square — 3D Open World</title>
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="home.css" />
 
-  <!-- Serverless UMD build of Three.js + OrbitControls (works directly via file://) -->
-  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+  <!-- 100% Offline Local UMD build of Three.js + OrbitControls (zero internet required!) -->
+  <script src="vendor/three.min.js"></script>
+  <script src="vendor/OrbitControls.js"></script>
 </head>
 <body>
+  <!-- Full-Screen Decorated Homescreen (no world shown behind it; silent background preloading) -->
+  <div id="home-screen" class="home-screen">
+    <div class="home-content">
+      <div class="home-badge">◆ Diamond-Square 3D Engine · 100% Serverless</div>
+      <h1 class="home-title">Open World Explorer</h1>
+      <p class="home-subtitle">
+        Choose how you want to experience the 3D world — fly planes &amp; helicopters across a living Earth,
+        or sculpt and export watertight 3D terrains.
+      </p>
+
+      <div class="home-cards">
+        <button id="btn-home-play" type="button" class="home-card home-card-play">
+          <div class="home-card-icon">✈️</div>
+          <h2>Play Mode — Real World</h2>
+          <p>
+            Spawn randomly on a real Earth continent right beside an airport or helipad.
+            Walk, climb steep mountains, raft across oceans, and fly across countries &amp; volcanoes.
+          </p>
+          <span class="home-card-cta">Launch World →</span>
+        </button>
+
+        <button id="btn-home-export" type="button" class="home-card">
+          <div class="home-card-icon">🗺️</div>
+          <h2>Export &amp; Terrain Studio</h2>
+          <p>
+            Inspect 3D terrains with full sidebar controls, adjust sun &amp; horizon, select any
+            129×129 region with the 3D box, and export watertight STL or OBJ + MTL meshes.
+          </p>
+          <span class="home-card-cta">Open Export Studio →</span>
+        </button>
+      </div>
+
+      <div class="home-footer-pills">
+        <span class="home-pill">JFK-Style Airports &amp; Helipads</span>
+        <span class="home-pill">Diamond-Square Mountains &amp; Volcanoes</span>
+        <span class="home-pill">Live Earth Minimap</span>
+        <span class="home-pill">Watertight STL / OBJ Export</span>
+        <button id="btn-home-reset-world" type="button" class="btn btn-small" title="Restore all nuked wastelands, destroyed airports, cities & landmarks">🔄 Restore World</button>
+        <button id="btn-home-reset-progress" type="button" class="btn btn-small btn-danger" title="Wipe all coins, inventory, armor, custom country & world destruction">🗑️ Reset Progress</button>
+      </div>
+    </div>
+  </div>
+
   <div class="app-shell">
     <!-- Top Header -->
     <header class="topbar">
@@ -18,18 +62,20 @@
         <span class="brand-icon">◆</span>
         <div>
           <h1>Diamond Square</h1>
-          <p class="subtitle">Serverless 3D Infinite World · Mix Biome</p>
+          <p id="topbar-subtitle" class="subtitle">Serverless 3D Infinite World</p>
         </div>
       </div>
 
       <div class="header-actions">
+        <button id="btn-pause-game" type="button" class="btn btn-secondary hidden">⏸️ Pause</button>
+        <button id="btn-back-home" class="btn btn-secondary">🏠 Home</button>
         <button id="btn-remake" class="btn btn-primary" title="Shortcut: R">↻ Remake Terrain</button>
       </div>
     </header>
 
     <!-- Main Layout -->
     <div class="workspace">
-      <!-- Left Sidebar Controls -->
+      <!-- Left Sidebar Controls (Export Mode only — hidden in Play Mode!) -->
       <aside class="sidebar">
         <!-- World & Lighting Options -->
         <section class="panel">
@@ -39,6 +85,10 @@
             <label class="checkbox-row">
               <input id="chk-infinite-3d" type="checkbox" checked />
               <span>Infinite Horizon (Seamless Tiling)</span>
+            </label>
+            <label class="checkbox-row">
+              <input id="chk-real-world" type="checkbox" />
+              <span>Real World? (Earth Map)</span>
             </label>
           </div>
 
@@ -72,9 +122,135 @@
         <div id="stage-3d" class="stage stage-3d">
           <div id="three-container" class="three-container"></div>
 
-          <!-- Spawn Point Selection Banner -->
+          <!-- Loading Overlay (only shown after selecting a mode if background load isn't finished) -->
+          <div id="loading-overlay" class="loading-overlay hidden">
+            <div class="loading-card">
+              <div class="loading-spinner"></div>
+              <div id="loading-text">Loading World...</div>
+            </div>
+          </div>
+
+          <!-- Real World Earth Minimap (top-right corner when Real World? is enabled; click to expand!) -->
+          <div id="world-minimap" class="world-minimap hidden" title="Click to expand Full Earth Map & Fast Travel">
+            <canvas id="minimap-canvas" width="260" height="130"></canvas>
+            <div id="minimap-label" class="minimap-label">USA · 40.7°N, 74.0°W</div>
+          </div>
+
+          <!-- Completely Full-Screen Interactive Earth Map (Zoomable & Pannable + Airport ✈️ / Helipad 🚁 Icons) -->
+          <div id="fullmap-modal" class="fullmap-modal hidden">
+            <canvas id="fullmap-canvas"></canvas>
+
+            <div class="fullmap-overlay-top">
+              <div class="fullmap-controls">
+                <input id="fullmap-search" type="text" list="fullmap-list" placeholder="Fast Travel: Hawaii, Korea, India, Rockies..." />
+                <datalist id="fullmap-list"></datalist>
+                <button id="btn-fullmap-go" type="button" class="btn btn-primary btn-small">Go</button>
+                <button id="btn-fullmap-pick" type="button" class="btn btn-secondary btn-small">🎯 Pick on Map</button>
+                <button id="btn-fullmap-directions" type="button" class="btn btn-secondary btn-small">🧭 Directions</button>
+                <button id="btn-fullmap-war" type="button" class="btn btn-secondary btn-small">⚔️ Force War</button>
+                <button id="btn-fullmap-ww" type="button" class="btn btn-secondary btn-small" title="Costs 2,500 🪙 to launch">☢️ Full World War (2,500 🪙)</button>
+                <button id="btn-fullmap-boss" type="button" class="btn btn-secondary btn-small" title="Summon Level 1 Land Boss on Earth">💀 Spawn Lv.1 Boss</button>
+                <button id="btn-fullmap-clear-route" type="button" class="btn btn-small hidden">✕ Clear Route</button>
+                <button id="btn-fullmap-zoom-in" type="button" class="btn btn-small" title="Zoom In">+</button>
+                <button id="btn-fullmap-zoom-out" type="button" class="btn btn-small" title="Zoom Out">−</button>
+              </div>
+              <button id="btn-fullmap-close" type="button" class="fullmap-close" aria-label="Close">✕</button>
+            </div>
+
+            <div id="fullmap-hover" class="fullmap-hover">Scroll to Zoom · Drag to Pan · ✈️ Airport · 🚁 Helipad</div>
+          </div>
+
+          <!-- Live Turn-by-Turn GPS Directions Banner -->
+          <div id="gps-banner" class="gps-banner hidden">
+            <span id="gps-banner-text">🧭 Step 1/2: Walk to Airport</span>
+            <button id="btn-gps-clear" type="button" class="gps-clear-btn" title="Clear Directions">✕</button>
+          </div>
+
+          <!-- Right-Side Live Countdowns HUD (Wars, Wasteland Drops & Radiation Surges) -->
+          <div id="timers-hud" class="timers-hud hidden"></div>
+
+          <!-- Top-Left Coin Counter, Health Bar, Vehicle Inventory & Coin Shop -->
+          <div id="coin-hud" class="coin-hud hidden" title="War Zone Coins">🪙 <span id="coin-count">0</span></div>
+          <div id="health-hud" class="health-hud hidden" title="Player Health (Drains inside Nuclear Wastelands)">
+            <span id="health-text">❤️ 100%</span>
+            <div class="health-track"><div id="health-fill" class="health-fill" style="width: 100%"></div></div>
+          </div>
+          <button id="btn-inventory" type="button" class="inventory-btn hidden" title="Shortcut: B">🎒 Inventory (<span id="inv-count">0</span>)</button>
+          <button id="btn-shop" type="button" class="shop-btn hidden" title="Buy Vehicles with Coins">🛒 Shop</button>
+          <button id="btn-boss-retreat" type="button" class="btn btn-small btn-danger hidden" style="position:absolute;top:98px;left:16px;z-index:35;" title="Retreat from Boss Fight (-10,000 🪙)">🏳️ Retreat (-10,000 🪙)</button>
+          <div id="inventory-panel" class="inventory-panel hidden">
+            <div class="inventory-header">
+              <span>🎒 Collected &amp; Purchased Vehicles</span>
+              <button id="btn-inv-close" type="button" class="gps-clear-btn">✕</button>
+            </div>
+            <div id="inventory-list" class="inventory-list"></div>
+          </div>
+          <div id="shop-panel" class="shop-panel hidden">
+            <div class="inventory-header">
+              <span>🛒 Vehicle Shop · 🪙 <strong id="shop-balance">0</strong></span>
+              <button id="btn-shop-close" type="button" class="gps-clear-btn">✕</button>
+            </div>
+            <div id="shop-tabs" class="shop-tabs">
+              <button type="button" class="shop-tab active" data-shop-cat="All">All</button>
+              <button type="button" class="shop-tab" data-shop-cat="Sea">⚓ Sea</button>
+              <button type="button" class="shop-tab" data-shop-cat="Land">🛡️ Land</button>
+              <button type="button" class="shop-tab" data-shop-cat="Air">✈️ Air</button>
+              <button type="button" class="shop-tab" data-shop-cat="Armor">🛡️ Armor</button>
+              <button type="button" class="shop-tab" data-shop-cat="Special">☢️ Special</button>
+              <button type="button" class="shop-tab" data-shop-cat="Restoration">🌱 Restoration</button>
+              <button type="button" class="shop-tab" data-shop-cat="MyCountry">🏴 My Country</button>
+              <button type="button" class="shop-tab" data-shop-cat="Sell">💰 Sell</button>
+            </div>
+            <div id="shop-list" class="shop-list"></div>
+          </div>
+
+          <!-- War Alert & Live War Zone Danger Banner -->
+          <div id="war-alert-banner" class="war-alert-banner hidden"></div>
+          <div id="war-zone-banner" class="war-zone-banner hidden"></div>
+          <div id="coin-popup" class="coin-popup hidden"></div>
+
+          <!-- Game Pause Overlay -->
+          <div id="pause-overlay" class="pause-overlay hidden">
+            <div class="pause-card">
+              <div class="pause-title">⏸️ Game Paused</div>
+              <p class="pause-sub">Wars, bombs, enemy attacks &amp; radiation are frozen while paused.</p>
+              <button id="btn-resume-game" type="button" class="btn btn-primary">▶️ Resume Game</button>
+              <button id="btn-pause-reset-progress" type="button" class="btn btn-small btn-danger" style="margin-top:8px;">🗑️ Reset All Progress</button>
+            </div>
+          </div>
+
+          <!-- Blinding Nuclear Flash Overlay -->
+          <div id="nuke-flash" class="nuke-flash hidden"></div>
+
+          <!-- 1st-Person Submarine Periscope Optical Viewfinder Overlay -->
+          <div id="periscope-overlay" class="periscope-overlay hidden">
+            <div class="periscope-mask"></div>
+            <svg class="periscope-reticle" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid meet">
+              <circle cx="200" cy="200" r="186" fill="none" stroke="rgba(56, 224, 248, 0.55)" stroke-width="2" />
+              <line x1="20" y1="200" x2="176" y2="200" stroke="rgba(56, 224, 248, 0.65)" stroke-width="1.4" />
+              <line x1="224" y1="200" x2="380" y2="200" stroke="rgba(56, 224, 248, 0.65)" stroke-width="1.4" />
+              <line x1="200" y1="20" x2="200" y2="176" stroke="rgba(56, 224, 248, 0.65)" stroke-width="1.4" />
+              <line x1="200" y1="224" x2="200" y2="380" stroke="rgba(56, 224, 248, 0.65)" stroke-width="1.4" />
+              <circle cx="200" cy="200" r="12" fill="none" stroke="rgba(56, 224, 248, 0.85)" stroke-width="1.5" />
+              <line x1="150" y1="193" x2="150" y2="207" stroke="rgba(56, 224, 248, 0.65)" stroke-width="1.2" />
+              <line x1="250" y1="193" x2="250" y2="207" stroke="rgba(56, 224, 248, 0.65)" stroke-width="1.2" />
+              <line x1="100" y1="191" x2="100" y2="209" stroke="rgba(56, 224, 248, 0.55)" stroke-width="1.2" />
+              <line x1="300" y1="191" x2="300" y2="209" stroke="rgba(56, 224, 248, 0.55)" stroke-width="1.2" />
+              <line x1="193" y1="150" x2="207" y2="150" stroke="rgba(56, 224, 248, 0.65)" stroke-width="1.2" />
+              <line x1="193" y1="250" x2="207" y2="250" stroke="rgba(56, 224, 248, 0.65)" stroke-width="1.2" />
+            </svg>
+            <div id="periscope-readout" class="periscope-readout">🔭 PERISCOPE · HDG 000° · DEPTH 0m · Drag to Scan · [P] Lower</div>
+          </div>
+
+          <!-- 1-Second Black Respawn Screen when hit in a War Zone -->
+          <div id="respawn-screen" class="respawn-screen hidden">
+            <div class="respawn-title">💥 YOU WERE HIT!</div>
+            <div id="respawn-screen-sub" class="respawn-sub">Respawning at a safe airport...</div>
+          </div>
+
+          <!-- Spawn Point Selection Banner (Export Mode exploration) -->
           <div id="play-select-banner" class="play-select-banner hidden">
-            <strong>POINT SELECTOR:</strong> Click anywhere on the 3D terrain to spawn your explorer · Press <code>Esc</code> to cancel
+            <strong>POINT SELECTOR:</strong> Click anywhere on the 3D terrain to explore on foot · Press <code>Esc</code> to cancel
           </div>
 
           <!-- 3D Export Region Box Banner (Infinite Horizon) -->
@@ -87,24 +263,52 @@
           <!-- Flight / Aircraft Boarding Prompt -->
           <div id="flight-prompt" class="flight-prompt hidden"></div>
 
+          <!-- Right-Corner Cockpit Speedometer Dial (MPH + Speed Freezed indicator) -->
+          <div id="flight-speed-hud" class="flight-speed-hud hidden">
+            <div class="speed-dial-wrap">
+              <svg class="speed-dial-svg" viewBox="0 0 120 120" width="128" height="128">
+                <defs>
+                  <linearGradient id="speedGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#22c55e" />
+                    <stop offset="55%" stop-color="#38bdf8" />
+                    <stop offset="100%" stop-color="#f59e0b" />
+                  </linearGradient>
+                </defs>
+                <!-- 240-degree background track (radius 48, circumference 301.6, 240deg = 201.1) -->
+                <circle class="dial-track" cx="60" cy="60" r="48" stroke-dasharray="201.1 301.6" transform="rotate(150 60 60)" />
+                <circle id="flight-speed-arc" class="dial-arc" cx="60" cy="60" r="48" stroke="url(#speedGrad)" stroke-dasharray="0 301.6" transform="rotate(150 60 60)" />
+                <!-- Rotating needle -->
+                <g id="flight-speed-needle" transform="rotate(-120 60 60)">
+                  <line x1="60" y1="60" x2="60" y2="17" stroke="#f87171" stroke-width="2.4" stroke-linecap="round" />
+                  <circle cx="60" cy="60" r="4" fill="#f8fafc" />
+                </g>
+              </svg>
+              <div class="speed-dial-center">
+                <div id="flight-speed-mph" class="speed-value">0</div>
+                <div class="speed-unit">MPH</div>
+              </div>
+            </div>
+            <div id="flight-speed-status" class="speed-status">PARKED</div>
+          </div>
+
           <!-- Bottom-left 3D Quick Toolbar -->
           <div class="toolbar-3d">
-            <button id="btn-play-mode" class="btn btn-small btn-play">▶ Play Mode</button>
-            <button id="btn-first-person" class="btn btn-small">👁 1st Person</button>
+            <button id="btn-play-mode" class="btn btn-small btn-play hidden">▶ Play Mode</button>
+            <button id="btn-first-person" class="btn btn-small hidden">👁 1st Person</button>
             <button id="btn-reset-cam" class="btn btn-small">Reset Camera</button>
             <button id="btn-toggle-sun-orbit" class="btn btn-small">☀ Orbit Sun</button>
             <button id="btn-toggle-help" class="btn btn-small">Keys (I)</button>
           </div>
 
           <!-- Instructions Overlay -->
-          <div id="overlay-instructions" class="instructions-overlay">
+          <div id="overlay-instructions" class="instructions-overlay hidden">
             <div class="instructions-card">
               <h2>KEYS &amp; CONTROLS</h2>
               <ul>
-                <li><strong>Left-Drag</strong>: Rotate Camera · <strong>Right-Drag</strong>: Pan · <strong>Scroll</strong>: Zoom</li>
-                <li><strong>Play Mode</strong>: Arrow Keys / WASD Move · <strong>Space</strong> Jump · <strong>Shift</strong> Sprint · <strong>Esc</strong> Exit</li>
-                <li><strong>Aircraft</strong>: Walk to an Airplane (Airport) or Helicopter (Helipad) &amp; press <strong>E</strong> to board/exit</li>
-                <li><strong>R</strong>: Re-Generate World · <strong>I</strong>: Toggle Instructions</li>
+                <li><strong>Play Mode</strong>: Arrow Keys / WASD Move · <strong>Space</strong> Jump · <strong>Shift</strong> Sprint · <strong>Drag</strong> Look/Orbit</li>
+                <li><strong>Aircraft</strong>: Walk near an Airplane (Airport) or Helicopter (Helipad) &amp; press <strong>E</strong> to board/exit</li>
+                <li><strong>Export Mode</strong>: Left-Drag Rotate · Right-Drag Pan · Scroll Zoom · <strong>R</strong> Remake Terrain</li>
+                <li><strong>I</strong>: Toggle Instructions</li>
               </ul>
               <p class="dismiss-hint">Click anywhere on the 3D viewport to continue...</p>
             </div>
@@ -118,9 +322,14 @@
   <div id="toast" class="toast hidden"></div>
 
   <!-- Package Modules (classic scripts for zero-server file:// compatibility) -->
+  <script src="js/game_config.js"></script>
+  <script src="js/pbr_textures.js"></script>
   <script src="js/core_algorithm.js"></script>
   <script src="js/biomes.js"></script>
   <script src="js/mix_biome.js"></script>
+  <script src="js/real_world_biome.js"></script>
+  <script src="js/world_minimap_render.js"></script>
+  <script src="js/world_minimap.js"></script>
   <script src="js/terrain_saving.js"></script>
   <script src="js/player_character.js"></script>
   <script src="js/terrain_effects.js"></script>
@@ -128,10 +337,38 @@
   <script src="js/terrain3d.js"></script>
   <script src="js/terrain3d_geometry.js"></script>
   <script src="js/terrain3d_sampling.js"></script>
+  <script src="js/aircraft_models.js"></script>
+  <script src="js/boat_models.js"></script>
+  <script src="js/military_vehicles.js"></script>
+  <script src="js/wasteland_vehicles.js"></script>
+  <script src="js/wasteland_hazards.js"></script>
   <script src="js/airports_aircraft.js"></script>
+  <script src="js/seaports_boats.js"></script>
+  <script src="js/airport_beacons.js"></script>
+  <script src="js/war_overlays.js"></script>
+  <script src="js/war_zones.js"></script>
+  <script src="js/war_weapons.js"></script>
+  <script src="js/war_objectives.js"></script>
+  <script src="js/warships.js"></script>
+  <script src="js/war_airbase_ai.js"></script>
+  <script src="js/world_cities.js"></script>
+  <script src="js/world_landmarks_meshes.js"></script>
+  <script src="js/world_landmarks.js"></script>
+  <script src="js/nuclear_bomb.js"></script>
+  <script src="js/world_restoration.js"></script>
+  <script src="js/custom_country.js"></script>
+  <script src="js/country_war_battle.js"></script>
+  <script src="js/boss_manager.js"></script>
+  <script src="js/custom_country_ui.js"></script>
+  <script src="js/world_persistence.js"></script>
+  <script src="js/world_collisions.js"></script>
+  <script src="js/navigation_gps.js"></script>
   <script src="js/terrain3d_playmode.js"></script>
   <script src="js/terrain3d_flight.js"></script>
+  <script src="js/terrain3d_water_vehicles.js"></script>
   <script src="js/terrain3d_export_box.js"></script>
+  <script src="js/vehicle_shop.js"></script>
+  <script src="js/app_map_ui.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

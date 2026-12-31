@@ -181,10 +181,11 @@
      * (pure terrain only — zero airports, helipads, or aircraft!).
      */
     buildTerrainForExportBox(baseTerrain3d) {
-      const size = baseTerrain3d.size || 129;
-      const scale = baseTerrain3d.scale || 1.0;
-      const step = scale * 0.5;
-      const tileSpan = (size - 1) * step;
+      // Export at full 129x129 resolution regardless of fast 65x65 live render grid!
+      const size = 129;
+      const tileSpan = this._tileSpan || 64;
+      const step = tileSpan / (size - 1);
+      const scale = step * 2.0;
       const cx = this._exportBoxCenter ? this._exportBoxCenter.x : 0;
       const cz = this._exportBoxCenter ? this._exportBoxCenter.z : 0;
 

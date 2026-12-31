@@ -56,26 +56,27 @@
           rawHeights[idx] = Math.max(0, terrain3d.biome.heightTo3dAt(h, u, v));
           if (isMix) {
             const lavaHeat = terrain3d.biome.getLavaHeatAt ? terrain3d.biome.getLavaHeatAt(u, v) : 0.0;
-            const lavaCrust = terrain3d.biome.getLavaCrustAt ? terrain3d.biome.getLavaCrustAt(u, v) : 0.0;
             if (lavaHeat >= 0.42) {
               fluidModes[idx] = 2.0;
-              // Taper shader heat smoothly down to 0 at the dried-up crust boundary!
               fluidThrs[idx] = Math.max(0.0, h - (lavaHeat - 0.42) * 0.58);
-            } else if (lavaCrust > 0.35) {
-              // Cooled dried-up basalt/obsidian crust rim -> solid rock (not wavy water or pure glowing lava)
-              fluidModes[idx] = 0.0;
-              fluidThrs[idx] = 0.3;
             } else {
-              const reg = terrain3d.biome.getRegionAt(u, v);
-              const regName = reg ? reg.name : "Default";
-              if (regName.toLowerCase() === "volcanic") {
+              const lavaCrust = terrain3d.biome.getLavaCrustAt ? terrain3d.biome.getLavaCrustAt(u, v) : 0.0;
+              if (lavaCrust > 0.35) {
                 fluidModes[idx] = 0.0;
                 fluidThrs[idx] = 0.3;
               } else {
-                const [fm, ft] = this._getFluidParamsForBiomeName(regName, true);
-                fluidModes[idx] = fm;
-                fluidThrs[idx] = ft;
-                if (fm === 1.0 && h < ft) isWaterMask[idx] = 1;
+                const reg = terrain3d.biome.getRegionAt(u, v);
+                const regName = reg ? reg.name : "Default";
+                const b = regName.toLowerCase();
+                if (b === "volcanic" || b === "desert" || b === "mars") {
+                  fluidModes[idx] = 0.0;
+                  fluidThrs[idx] = 0.3;
+                } else {
+                  const ft = b === "tropical" ? 0.40 : b === "ocean" ? 0.90 : b === "tundra" ? 0.10 : b === "swamp" ? 0.20 : 0.30;
+                  fluidModes[idx] = 1.0;
+                  fluidThrs[idx] = ft;
+                  if (h < ft) isWaterMask[idx] = 1;
+                }
               }
             }
           } else {
@@ -86,8 +87,8 @@
         }
       }
 
-      const heights = DS.smoothHeightField(rawHeights, active, rows, cols, smoothPasses);
-      const normHeights = DS.smoothHeightField(rawNormH, active, rows, cols, smoothPasses);
+      const heights = smoothPasses > 0 ? DS.smoothHeightField(rawHeights, active, rows, cols, smoothPasses) : rawHeights;
+      const normHeights = smoothPasses > 0 ? DS.smoothHeightField(rawNormH, active, rows, cols, smoothPasses) : rawNormH;
       // Compute physical water openness (distance from surrounding land) so small ponds are calm & vast oceans have big waves!
       const waterOpenness = DS.computeWaterOpenness(isWaterMask, rows, cols, !includeSkirt);
 
