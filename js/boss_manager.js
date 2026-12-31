@@ -474,10 +474,10 @@
     getPlayerLaserTank(view3d) {
       const ac = view3d && view3d._activeAircraft;
       if (!ac) return null;
-      if ((ac.type || ac.kind) === "laser_tank") return ac;
+      if (ac.kind === "laser_tank" || ac.type === "laser_tank") return ac;
       if (this.warshipDeck && this.warshipDeck.getDockedVehicles) {
         for (const lv of this.warshipDeck.getDockedVehicles(ac)) {
-          if (lv && (lv.type || lv.kind) === "laser_tank") return lv;
+          if (lv && (lv.kind === "laser_tank" || lv.type === "laser_tank")) return lv;
         }
       }
       return null;

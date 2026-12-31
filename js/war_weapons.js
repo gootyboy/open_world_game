@@ -102,14 +102,14 @@
       this.tracers.push({ mesh, vx, vy, vz, life: 0.9 + Math.random() * 0.5 });
     },
 
-    firePlayerWeapon(px, py, pz, dx, dy, dz, vehType, view3d) {
+    firePlayerWeapon(px, py, pz, dx, dy, dz, vehType, view3d, sourceVeh) {
       const THREE = global.THREE;
       // Pure manual forward aim along (dx, dy, dz) — NO auto-aim or lock-on!
       const dLen = Math.hypot(dx, dy, dz) || 1;
       const ndx = dx / dLen, ndy = dy / dLen, ndz = dz / dLen;
 
-      const ac = view3d && view3d._activeAircraft;
-      const isLaserTank = Boolean(ac && ac.kind === "laser_tank");
+      const ac = sourceVeh || (view3d && view3d._activeAircraft);
+      const isLaserTank = vehType === "laser_tank" || Boolean(ac && ac.kind === "laser_tank");
       const shotCol = (ac && ac.weaponColor) || (vehType === "tank" ? 0xfacc15 : 0x38bdf8);
       const dmgMult = (ac && ac.weaponDamageMult) || 1;
       const carrierSpd = ac ? Math.max(0, ac.speed || 0) : 0;

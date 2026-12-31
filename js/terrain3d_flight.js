@@ -142,8 +142,8 @@
         for (const lv of deckMgr.getDockedVehicles(ac)) {
           if (!lv || !lv.isMilitary || !lv.root) continue;
           const lp = lv.root.position;
-          const lvType = lv.type || lv.kind || "tank";
-          this.warZones.firePlayerWeapon(lp.x, lp.y + 1.1 * (lv.scale || 1), lp.z, fwdX, 0.08, fwdZ, lvType, this);
+          const lvType = lv.kind || lv.type || "tank";
+          this.warZones.firePlayerWeapon(lp.x, lp.y + 1.1 * (lv.scale || 1), lp.z, fwdX, 0.08, fwdZ, lvType, this, lv);
         }
       }
     },
