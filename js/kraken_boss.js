@@ -333,7 +333,7 @@
         name: "☢️ Nuclear Abyssal Kraken",
         lon, lat,
         wx: base.wx, wy: waterY, wz: base.wz,
-        zoneRadiusDeg: 24.0,
+        zoneRadiusDeg: 48.0,
         hp: 300, maxHp: 300,
         engaged: false,
         despawnMs: Date.now() + 5 * 60 * 1000,
@@ -385,7 +385,7 @@
         name: "☢️ Nuclear Abyssal Kraken",
         lon, lat,
         wx: tx, wy: waterY, wz: tz,
-        zoneRadiusDeg: 24.0,
+        zoneRadiusDeg: 48.0,
         hp: 300, maxHp: 300,
         engaged: true,
         despawnMs: Date.now() + 60 * 60 * 1000,
@@ -395,17 +395,39 @@
         inkTimer: 6.0, acidTimer: 2.8,
         superBar: 0, superState: "charging", superTimer: 0,
       };
+      this._lastView3d = view3d;
+      this._syncKrakenNukeZone(view3d, true);
       if (view3d.warZones && view3d.warZones.onWarAlert) {
         view3d.warZones.onWarAlert({
           type: "hit",
-          text: "🥩☢️ KRAKEN BAIT DROPPED! The Nuclear Abyssal Kraken rises right in front of you!",
+          text: "🥩☢️ KRAKEN BAIT DROPPED! A 2× Nuclear Sea Zone erupts as the Kraken rises right in front of you!",
         });
       }
       return { ok: true, boss: this.boss };
     }
 
-    clearBoss() {
+    _syncKrakenNukeZone(view3d, add) {
+      if (!view3d || !view3d.nukes || !Array.isArray(view3d.nukes.nukedZones)) return;
+      const zones = view3d.nukes.nukedZones;
+      for (let i = zones.length - 1; i >= 0; i--) {
+        if (zones[i] && zones[i].isKrakenZone) zones.splice(i, 1);
+      }
+      if (add && this.boss) {
+        zones.push({
+          id: "kraken_rad_zone",
+          lon: this.boss.lon,
+          lat: this.boss.lat,
+          radiusDeg: 48.0, // 2× Small Nuclear Bomb radius!
+          name: "☢️ Kraken Nuclear Abyss",
+          isKrakenZone: true,
+        });
+      }
+    }
+
+    clearBoss(view3d) {
+      this._syncKrakenNukeZone(view3d || this._lastView3d, false);
       if (this.boss && this.boss.mesh) this.group.remove(this.boss.mesh);
+      if (this._smashTargetRing) { this.group.remove(this._smashTargetRing); this._smashTargetRing = null; }
       for (const m of this.mines) this.group.remove(m.mesh);
       for (const p of this.projectiles) this.group.remove(p.mesh);
       for (const r of this.ripples) this.group.remove(r.mesh);
@@ -519,6 +541,7 @@
       const b = this.boss;
       if (!b || !view3d) return;
 
+      this._lastView3d = view3d;
       if (!b.engaged && Date.now() >= b.despawnMs) {
         if (view3d.warZones && view3d.warZones.onWarAlert) {
           view3d.warZones.onWarAlert({ type: "end", text: "🐙 The Nuclear Abyssal Kraken dove back into the abyss." });
@@ -541,12 +564,13 @@
       }
 
       const dist = Math.hypot(focus.x - b.wx, focus.z - b.wz);
-      if (!b.engaged && dist < 95) {
+      if (!b.engaged && dist < 140) {
         b.engaged = true;
+        this._syncKrakenNukeZone(view3d, true);
         if (view3d.warZones && view3d.warZones.onWarAlert) {
           view3d.warZones.onWarAlert({
             type: "hit",
-            text: "🐙☢️ NUCLEAR ABYSSAL KRAKEN ENGAGED! Dodge tentacles, ink & sea mines! Fast Travel locked.",
+            text: "🐙☢️ NUCLEAR ABYSSAL KRAKEN ENGAGED! 2× Nuclear Sea Zone active — Fast Travel locked!",
           });
         }
       }
@@ -590,53 +614,58 @@
       }
       const pace = b.enraged ? 1.45 : 1.0;
 
-      // Dynamic ocean pursuit (slowly surges toward player while staying in water)
-      if (dist > 26 && dist < 220) {
-        const spd = (b.enraged ? 11.5 : 7.5) * dt;
-        const nx = b.wx + ((focus.x - b.wx) / (dist || 1)) * spd;
-        const nz = b.wz + ((focus.z - b.wz) / (dist || 1)) * spd;
+      // Smart, relentless ocean pursuit (actively hunts & circles you across the ocean!)
+      if (dist < 420) {
+        const spd = (b.enraged ? 18.0 : 12.5) * dt;
+        const dirX = (focus.x - b.wx) / (dist || 1);
+        const dirZ = (focus.z - b.wz) / (dist || 1);
+        // Surge straight in when > 18u, weave/flank around player when close!
+        const strafe = dist <= 22 ? Math.sin(this._time * 1.6) * 0.85 : 0.15 * Math.sin(this._time * 1.2);
+        const mx = (dist > 14 ? dirX : 0) - dirZ * strafe;
+        const mz = (dist > 14 ? dirZ : 0) + dirX * strafe;
+        const nx = b.wx + mx * spd;
+        const nz = b.wz + mz * spd;
         if (!view3d.sampleFluidInfo || view3d.sampleFluidInfo(nx, nz).inFluid) {
           b.wx = nx; b.wz = nz;
-        }
-      }
-
-      // Animate Kraken bobbing, tentacles, and pulsing aura
-      b.mesh.position.set(b.wx, b.wy + Math.sin(this._time * 1.8 * pace) * 0.9, b.wz);
-      b.mesh.rotation.y = Math.atan2(focus.x - b.wx, focus.z - b.wz);
-      if (b.auraRing) b.auraRing.material.opacity = 0.16 + Math.sin(this._time * 3.5 * pace) * 0.09;
-      for (let i = 0; i < b.tentacles.length; i++) {
-        const t = b.tentacles[i];
-        const lift = b.smashState === "windup" && i < 2 ? -1.05 : (b.smashState === "slam" && i < 2 ? 0.65 : Math.sin(this._time * 2.6 * pace + i) * 0.28);
-        t.pivot.rotation.x = lift;
-      }
-
-      // 1. Real Small-Nuke-Sized Radioactivity (180u) + Boiling Acid Core near Kraken (34u, melts vehicles in 5s!)
-      const ac = view3d._activeAircraft;
-      const radProof = Boolean(ac && ac.radiationProof);
-      const nukes = view3d.nukes;
-      if (dist < 180) {
-        const radImmune = Boolean(nukes && nukes._radImmuneTimer > 0);
-        if (!radProof && !radImmune && nukes) {
-          nukes._inRadiation = true;
-          const haz = nukes.hasHazmatSuit && nukes.hasHazmatSuit();
-          const radDrain = (haz ? 3.2 : 13.0) * dt;
-          nukes.playerHealth = Math.max(0, (nukes.playerHealth || 100) - radDrain);
-          if (nukes.updateHealthHud) nukes.updateHealthHud(view3d);
-          if (nukes.playerHealth <= 0 && view3d.warZones && view3d.warZones._triggerPlayerHit) {
-            nukes.playerHealth = 100;
-            view3d.warZones._triggerPlayerHit(view3d, null);
+          if (rw && rw.worldXZToLonLat) {
+            const ll = rw.worldXZToLonLat(b.wx, b.wz, tileSpan);
+            b.lon = ll.lon; b.lat = ll.lat;
           }
         }
       }
-      if (dist < 34 && focus.y < b.wy + 6.0 && !radProof) {
+
+      // Animate Kraken bobbing, tentacles reaching directly toward player during smash, and pulsing aura
+      b.mesh.position.set(b.wx, b.wy + Math.sin(this._time * 1.8 * pace) * 0.9, b.wz);
+      b.mesh.rotation.y = Math.atan2(focus.x - b.wx, focus.z - b.wz);
+      if (b.auraRing) b.auraRing.material.opacity = 0.18 + Math.sin(this._time * 3.5 * pace) * 0.09;
+      for (let i = 0; i < b.tentacles.length; i++) {
+        const t = b.tentacles[i];
+        const isFront = (i === 0 || i === 1 || i === 7);
+        if (b.smashState === "windup" && isFront) {
+          t.pivot.rotation.x = -1.25;
+          t.pivot.scale.set(1.2, 1.45, 1.45);
+        } else if (b.smashState === "slam" && isFront) {
+          t.pivot.rotation.x = 0.95;
+          t.pivot.scale.set(1.3, 1.85, 2.2);
+        } else {
+          t.pivot.rotation.x = Math.sin(this._time * 2.8 * pace + i) * 0.32;
+          t.pivot.scale.set(1, 1, 1);
+        }
+      }
+
+      // 1. Boiling Acid Core near Kraken (36u, melts non-rad-proof vehicles in 5s!)
+      const ac = view3d._activeAircraft;
+      const radProof = Boolean(ac && ac.radiationProof);
+      const nukes = view3d.nukes;
+      if (dist < 36 && focus.y < b.wy + 6.5 && !radProof) {
         this._radTick += dt;
         if (this._radTick >= 0.5) {
           this._radTick = 0;
           if (ac) {
-            const meltDmg = Math.max(1, Math.ceil((ac.maxArmorHp || 10) * 0.10)); // 20% maxHP/sec -> melts in 5 seconds!
+            const meltDmg = Math.max(1, Math.ceil((ac.maxArmorHp || 10) * 0.10));
             this._damagePlayer(meltDmg, "🧪 BOILING KRAKEN ACID! Hull melting (5s) — pull back!", view3d);
           } else if (nukes) {
-            nukes.playerHealth = Math.max(0, (nukes.playerHealth || 100) - 18);
+            nukes.playerHealth = Math.max(0, (nukes.playerHealth || 100) - 20);
             if (nukes.updateHealthHud) nukes.updateHealthHud(view3d);
             if (nukes.playerHealth <= 0 && view3d.warZones && view3d.warZones._triggerPlayerHit) {
               nukes.playerHealth = 100;
@@ -660,40 +689,51 @@
         }
       }
 
-      // 3. Tentacle Smash (1.4s windup -> massive 12 HP slam + LARGE ocean shockwave ripples!)
+      // 3. Targeted Tentacle Smash (red danger ring directly under player -> tentacles extend & SLAM!)
+      const THREE = global.THREE;
       b.smashTimer -= dt * pace;
-      if (b.smashState === "idle" && b.smashTimer <= 0 && dist < 64) {
+      if (b.smashState === "idle" && b.smashTimer <= 0 && dist < 85) {
         b.smashState = "windup";
-        b.smashTimer = 1.45;
+        b.smashTimer = 1.4;
         b.smashTargetX = focus.x;
         b.smashTargetZ = focus.z;
+        if (!this._smashTargetRing) {
+          this._smashTargetRing = new THREE.Mesh(
+            new THREE.RingGeometry(2.5, 13.5, 32),
+            new THREE.MeshBasicMaterial({ color: 0xff1e42, transparent: true, opacity: 0.55, side: THREE.DoubleSide, fog: false })
+          );
+          this._smashTargetRing.rotation.x = -Math.PI / 2;
+          this.group.add(this._smashTargetRing);
+        }
+        this._smashTargetRing.position.set(b.smashTargetX, b.wy + 0.65, b.smashTargetZ);
+        this._smashTargetRing.visible = true;
         if (view3d.warZones && view3d.warZones.onWarAlert) {
-          view3d.warZones.onWarAlert({ type: "hit", text: "🦑 TENTACLE SMASH INCOMING! Dodge sideways or sail away!" });
+          view3d.warZones.onWarAlert({ type: "hit", text: "🦑 TENTACLE SMASH LOCKED ON YOU! Escape the red ring!" });
         }
       } else if (b.smashState === "windup" && b.smashTimer <= 0) {
         b.smashState = "slam";
-        b.smashTimer = 0.5;
-        this._spawnRipples(b.smashTargetX, b.wy, b.smashTargetZ, 0x39ff14, 3, 42);
-        if (view3d.warZones) view3d.warZones._spawnExplosion(b.smashTargetX, b.wy + 1.0, b.smashTargetZ, 12, true, view3d, null);
-        if (Math.hypot(focus.x - b.smashTargetX, focus.z - b.smashTargetZ) < 13.0 && focus.y < b.wy + 9) {
-          this._damagePlayer(12, "🦑 MASSIVE TENTACLE SMASH!", view3d);
+        b.smashTimer = 0.55;
+        if (this._smashTargetRing) this._smashTargetRing.visible = false;
+        this._spawnRipples(b.smashTargetX, b.wy, b.smashTargetZ, 0x39ff14, 4, 48);
+        if (view3d.warZones) view3d.warZones._spawnExplosion(b.smashTargetX, b.wy + 1.0, b.smashTargetZ, 13, true, view3d, null);
+        if (Math.hypot(focus.x - b.smashTargetX, focus.z - b.smashTargetZ) < 14.0 && focus.y < b.wy + 10) {
+          this._damagePlayer(14, "🦑 MASSIVE TENTACLE SMASH!", view3d);
         }
       } else if (b.smashState === "slam" && b.smashTimer <= 0) {
         b.smashState = "idle";
-        b.smashTimer = 4.5;
+        b.smashTimer = 3.8;
       }
 
-      // 4. Radioactive Ink Blast (covers screen for 4.5s) + Anti-Air Acid Spit
-      const THREE = global.THREE;
-      b.inkTimer -= dt;
-      if (b.inkTimer <= 0 && dist < 85) {
-        b.inkTimer = 9.0;
+      // 4. Radioactive Ink Blast (giant black blob on screen for 5s) + Anti-Air Acid Spit
+      b.inkTimer -= dt * pace;
+      if (b.inkTimer <= 0 && dist < 110) {
+        b.inkTimer = 7.5;
         const dx = focus.x - b.wx, dy = (focus.y + 1.2) - (b.wy + 7.5), dz = focus.z - b.wz;
         const len = Math.hypot(dx, dy, dz) || 1;
-        const mesh = new THREE.Mesh(this._projGeo, new THREE.MeshBasicMaterial({ color: 0x052e16 }));
+        const mesh = new THREE.Mesh(new THREE.SphereGeometry(1.8, 12, 10), new THREE.MeshBasicMaterial({ color: 0x020608 }));
         mesh.position.set(b.wx, b.wy + 7.5, b.wz);
         this.group.add(mesh);
-        this.projectiles.push({ kind: "ink", mesh, vx: (dx / len) * 44, vy: (dy / len) * 44, vz: (dz / len) * 44, life: 2.6 });
+        this.projectiles.push({ kind: "ink", mesh, vx: (dx / len) * 56, vy: (dy / len) * 56, vz: (dz / len) * 56, life: 2.8 });
       }
       b.acidTimer -= dt;
       if (b.acidTimer <= 0 && dist < 95 && focus.y > b.wy + 5.5) {
