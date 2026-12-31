@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Diamond Square — 3D Open World</title>
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="home.css" />
@@ -299,6 +299,26 @@
             <button id="btn-toggle-help" class="btn btn-small">Keys (I)</button>
           </div>
 
+          <!-- Mobile / Tablet Multi-Touch Controls (auto-shown on touchscreens in Play Mode) -->
+          <div id="mobile-controls" class="mobile-controls hidden">
+            <div id="touch-joy-base" class="touch-joy-base" aria-label="Move Joystick">
+              <div id="touch-joy-knob" class="touch-joy-knob"></div>
+            </div>
+            <div class="touch-actions">
+              <div class="touch-row">
+                <button type="button" class="touch-btn touch-sm" data-touch-key="h" data-touch-code="KeyH">🩹</button>
+                <button type="button" class="touch-btn touch-sm" data-touch-key="g" data-touch-code="KeyG">💉</button>
+                <button type="button" class="touch-btn touch-sm" data-touch-key="p" data-touch-code="KeyP">🔭</button>
+                <button type="button" class="touch-btn touch-sm" data-touch-key="c" data-touch-code="KeyC">⚡</button>
+              </div>
+              <div class="touch-row">
+                <button type="button" class="touch-btn touch-fire" data-touch-key="q" data-touch-code="KeyQ">🔥 Q</button>
+                <button type="button" class="touch-btn touch-act" data-touch-key="e" data-touch-code="KeyE">🚗 E</button>
+                <button type="button" class="touch-btn touch-jump" data-touch-key=" " data-touch-code="Space">⬆️</button>
+              </div>
+            </div>
+          </div>
+
           <!-- Instructions Overlay -->
           <div id="overlay-instructions" class="instructions-overlay hidden">
             <div class="instructions-card">
@@ -368,6 +388,7 @@
   <script src="js/terrain3d_export_box.js"></script>
   <script src="js/vehicle_shop.js"></script>
   <script src="js/app_map_ui.js"></script>
+  <script src="js/mobile_controls.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
