@@ -777,11 +777,8 @@
         if (view3d.fireMilitaryWeapon) view3d.fireMilitaryWeapon();
         return;
       }
-      if (state.appMode === "play" && (e.key === "x" || e.key === "X") && view3d._activeAircraft && view3d._activeAircraft.isMilitary) {
-        e.preventDefault();
-        if (view3d.deployMilitaryFlares) view3d.deployMilitaryFlares();
-        return;
-      }
+      if (state.appMode === "play" && (e.key === "x" || e.key === "X") && view3d._activeAircraft && view3d._activeAircraft.isMilitary) { e.preventDefault(); if (view3d.deployMilitaryFlares) view3d.deployMilitaryFlares(); return; }
+      if (state.appMode === "play" && (e.key === "c" || e.key === "C") && view3d._activeAircraft && view3d._activeAircraft.kind === "laser_tank") { e.preventDefault(); if (DS.bossManager && DS.bossManager.firePlayerSuperLaser) DS.bossManager.firePlayerSuperLaser(view3d); return; }
       // Pressing H uses a Field Medpack (+50% HP)!
       if (state.appMode === "play" && (e.key === "h" || e.key === "H") && view3d.nukes && DS.inventory) {
         e.preventDefault();
@@ -965,9 +962,16 @@
       if (eb) rows.push(`<div class="timer-pill timer-war"><span>🎯 ${eb.name}</span><span class="timer-clock">${eb.hp}/${eb.maxHp} HP</span></div>`);
     }
     if (DS.bossManager && DS.bossManager.boss) {
-      const b = DS.bossManager.boss;
-      const bClk = b.engaged ? `${b.hp}/${b.maxHp} HP` : `Leaves ${fmt(b.despawnMs - nowMs)}`;
+      const b = DS.bossManager.boss, bClk = b.engaged ? `${b.hp}/${b.maxHp} HP` : `Leaves ${fmt(b.despawnMs - nowMs)}`;
       rows.push(`<div class="timer-pill timer-war"><span>💀 LV.1 ${b.name} (${b.regionName})</span><span class="timer-clock">${bClk}</span></div>`);
+      if (b.engaged) {
+        const sPct = Math.min(100, Math.round(((b.superCharge || 0) / 30) * 100));
+        rows.push(`<div class="timer-pill timer-surge" style="background:linear-gradient(90deg,rgba(239,68,68,0.45) ${sPct}%,rgba(15,23,42,0.85) ${sPct}%);"><span>⚡ Boss 360° Super</span><span class="timer-clock">${b.superState === "firing" ? "FIRING!" : b.superState === "warning" ? "FLY UP!" : `${sPct}%`}</span></div>`);
+      }
+    }
+    if (DS.bossManager && view3d._activeAircraft && view3d._activeAircraft.kind === "laser_tank") {
+      const pPct = Math.min(100, Math.round(((DS.bossManager.playerSuperCharge || 0) / 30) * 100));
+      rows.push(`<div class="timer-pill timer-drop" style="background:linear-gradient(90deg,rgba(56,189,248,0.45) ${pPct}%,rgba(15,23,42,0.85) ${pPct}%);"><span>⚡ 360° Super [C]</span><span class="timer-clock">${pPct >= 100 ? "READY!" : `${pPct}%`}</span></div>`);
     }
     if (btnBossRetreat) {
       btnBossRetreat.classList.toggle("hidden", !(DS.bossManager && DS.bossManager.isEngaged && DS.bossManager.isEngaged()));

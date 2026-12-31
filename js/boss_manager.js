@@ -85,6 +85,9 @@
       this.allies = [];
       this.minions = []; // Mini-Cyber Rovers deployed from the Boss!
       this.shells = [];
+      this.playerSuperCharge = 0; // 0..30s filling bar for player's Omega Laser Tank 360° Super Laser!
+      this.playerSuperMesh = null;
+      this.playerSuperTimer = 0;
       this._autoSpawnTimer = 12 * 60; // 12 minutes natural random spawn
       this._time = 0;
       this._allyTick = 0;
@@ -199,6 +202,15 @@
       turret.add(laserBeam);
       g.add(turret);
 
+      // 360° Super Laser Solid Ground-Sweeping Disc/Cylinder (every 30s — ONLY way to escape is to FLY!)
+      const superRing = new THREE.Mesh(
+        new THREE.CylinderGeometry(65, 65, 5.5, 36),
+        new THREE.MeshBasicMaterial({ color: 0xff1e42, transparent: true, opacity: 0.78, fog: false })
+      );
+      superRing.position.y = 2.8;
+      superRing.visible = false;
+      g.add(superRing);
+
       // Tall Pulsing Red Sky Beacon
       const beacon = new THREE.Mesh(
         this._beamGeo,
@@ -207,7 +219,7 @@
       beacon.position.y = 120;
       g.add(beacon);
 
-      return { g, turret, laserBeam };
+      return { g, turret, laserBeam, superRing };
     }
 
     _buildMiniRoverMesh() {
@@ -298,6 +310,10 @@
         laserState: "idle", // "idle" | "charging" | "firing"
         laserTimer: 2.5,
         laserHitTick: 0,
+        superCharge: 0,
+        superState: "charging_bar",
+        superTimer: 0,
+        superRing: null,
         sweepAng: 0,
         shellTimer: 2.5,
       };
@@ -454,9 +470,53 @@
       }
     }
 
+    firePlayerSuperLaser(view3d) {
+      const ac = view3d && view3d._activeAircraft;
+      if (!ac || ac.kind !== "laser_tank" || this.playerSuperCharge < 30.0) return false;
+      this.playerSuperCharge = 0;
+      const THREE = global.THREE;
+      const p = ac.root.position;
+      if (!this.playerSuperMesh) {
+        this.playerSuperMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(65, 65, 5.2, 36),
+          new THREE.MeshBasicMaterial({ color: 0xff1e42, transparent: true, opacity: 0.78, fog: false })
+        );
+        this.group.add(this.playerSuperMesh);
+      }
+      this.playerSuperMesh.position.set(p.x, p.y + 2.6, p.z);
+      this.playerSuperMesh.visible = true;
+      this.playerSuperTimer = 1.8;
+      for (let a = 0; a < 8; a++) {
+        const ang = (a / 8) * Math.PI * 2;
+        this._carveLaserDestruction({ wx: p.x, wz: p.z }, Math.sin(ang), Math.cos(ang), 6.0, view3d);
+      }
+      if (this.boss && this.boss.spawned3D && Math.hypot(this.boss.wx - p.x, this.boss.wz - p.z) <= 68) {
+        this.hitBossAt(this.boss.wx, this.boss.wy + 2.5, this.boss.wz, 10, 30, view3d);
+      }
+      for (let i = this.minions.length - 1; i >= 0; i--) {
+        if (Math.hypot(this.minions[i].x - p.x, this.minions[i].z - p.z) <= 68) {
+          this.group.remove(this.minions[i].mesh);
+          this.minions.splice(i, 1);
+          if (DS.coins) DS.coins.add(200, "Mini-Cyber Rover Vaporized!");
+        }
+      }
+      if (view3d.warZones && view3d.warZones.onWarAlert) {
+        view3d.warZones.onWarAlert({ type: "end", text: "⚡ 360° OMEGA SUPER LASER UNLEASHED!" });
+      }
+      return true;
+    }
+
     update(dt, focus, view3d) {
       this._time += dt;
       if (!focus || !view3d) return;
+      const activeAc = view3d._activeAircraft;
+      if (activeAc && activeAc.kind === "laser_tank") {
+        this.playerSuperCharge = Math.min(30.0, this.playerSuperCharge + dt);
+      }
+      if (this.playerSuperTimer > 0) {
+        this.playerSuperTimer -= dt;
+        if (this.playerSuperTimer <= 0 && this.playerSuperMesh) this.playerSuperMesh.visible = false;
+      }
       if (!this.boss) {
         this._autoSpawnTimer -= dt;
         if (this._autoSpawnTimer <= 0) this.spawnLevel1Boss(view3d);
@@ -503,7 +563,7 @@
           const hy = view3d.sampleWorldHeight(b.wx, b.wz);
           b.wy = hy !== null ? hy : 2;
           const built = this._buildBossMesh();
-          b.mesh = built.g; b.turret = built.turret; b.laserBeam = built.laserBeam; b.sweepRing = built.sweepRing;
+          b.mesh = built.g; b.turret = built.turret; b.laserBeam = built.laserBeam; b.superRing = built.superRing;
           b.mesh.position.set(b.wx, b.wy, b.wz);
           this.group.add(b.mesh);
           b.spawned3D = true;
@@ -613,6 +673,50 @@
           b.laserState = "idle";
           b.laserTimer = 2.8;
           if (b.laserBeam) b.laserBeam.visible = false;
+        }
+      }
+
+      // 2.5. Boss 360° SUPER LASER every 30 seconds (ONLY way to escape is to FLY above y + 7!)
+      if (b.superState === "charging_bar") {
+        b.superCharge = Math.min(30.0, (b.superCharge || 0) + dt);
+        if (b.superCharge >= 30.0) {
+          b.superState = "warning";
+          b.superTimer = 2.2;
+          if (view3d.warZones && view3d.warZones.onWarAlert) {
+            view3d.warZones.onWarAlert({ type: "hit", text: "☢️ BOSS 360° SUPER LASER IN 2s! FLY UP TO ESCAPE!" });
+          }
+        }
+      } else if (b.superState === "warning") {
+        b.superTimer -= dt;
+        if (b.superTimer <= 0) {
+          b.superState = "firing";
+          b.superTimer = 2.0;
+          b.superCharge = 0;
+          if (b.superRing) b.superRing.visible = true;
+          for (let a = 0; a < 8; a++) {
+            const ang = (a / 8) * Math.PI * 2;
+            this._carveLaserDestruction(b, Math.sin(ang), Math.cos(ang), 6.0, view3d);
+          }
+        }
+      } else if (b.superState === "firing") {
+        b.superTimer -= dt;
+        const altAboveGround = focus.y - b.wy;
+        if (d <= 65 && altAboveGround <= 7.0 && b.laserHitTick <= 0) {
+          b.laserHitTick = 0.45;
+          const ac = view3d._activeAircraft;
+          if (ac && ac.armorHp > 25) {
+            ac.armorHp -= 25;
+            if (view3d.warZones && view3d.warZones.onWarAlert) {
+              view3d.warZones.onWarAlert({ type: "hit", text: `☢️ 360° SUPER LASER HIT! -25 HP (${ac.armorHp}/${ac.maxArmorHp}) — FLY UP!` });
+            }
+          } else if (view3d.warZones && view3d.warZones._triggerPlayerHit) {
+            if (ac) ac.armorHp = 0;
+            view3d.warZones._triggerPlayerHit(view3d, null);
+          }
+        }
+        if (b.superTimer <= 0) {
+          b.superState = "charging_bar";
+          if (b.superRing) b.superRing.visible = false;
         }
       }
 
