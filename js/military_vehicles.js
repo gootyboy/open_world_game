@@ -776,6 +776,39 @@
     }
     return { ok: true, tier };
   };
+
+  DS.removeVehicleCore = function (kind, view3d) {
+    if (!kind || !_vehicleEnhancements[kind]) return { ok: false, reason: "No core installed on this vehicle!" };
+    if (DS.bossManager && DS.bossManager.isEngaged && DS.bossManager.isEngaged()) {
+      return { ok: false, reason: "Cannot remove a core during an active boss fight!" };
+    }
+    const tier = _vehicleEnhancements[kind];
+    delete _vehicleEnhancements[kind];
+    try { global.localStorage.setItem(ENHANCE_STORAGE_KEY, JSON.stringify(_vehicleEnhancements)); } catch (_e) {}
+    const coreKind = tier === "plutonium" ? "plutonium_core" : "uranium_core";
+    const coreLabel = tier === "plutonium"
+      ? "🔵 Plutonium Core (Enhance Vehicle or Sell 30,000 🪙)"
+      : "🟢 Uranium Core (Enhance Vehicle or Sell 10,000 🪙)";
+    if (DS.inventory && DS.inventory.add) DS.inventory.add(coreKind, coreLabel);
+    if (view3d && view3d.airports && view3d.airports.aircraft) {
+      for (const v of view3d.airports.aircraft) {
+        if (!v || (v.configKind || v.kind || v.type) !== kind) continue;
+        v.enhancedTier = null;
+        v.enhancedSpeedMult = 1.0;
+        v.weaponDamageMult = kind === "laser_tank" ? 6 : kind === "kraken_sub" ? 7 : 1;
+        v.weaponColor = null;
+        v.radiationProof = kind === "rad_rover" || kind === "kraken_sub";
+        const baseHp = (DS.CONFIG && DS.CONFIG.armorHp && DS.CONFIG.armorHp[kind]) || v.maxArmorHp || 10;
+        v.maxArmorHp = baseHp;
+        v.armorHp = Math.min(v.armorHp || baseHp, baseHp);
+        if (v.label) v.label = v.label.replace(/^(🔵 Plutonium |🟢 Uranium )/, "");
+      }
+    }
+    if (view3d && view3d.warZones && view3d.warZones.onWarAlert) {
+      view3d.warZones.onWarAlert({ type: "end", text: `🔧 Removed ${tier.toUpperCase()} Core! Returned to Inventory.` });
+    }
+    return { ok: true, tier };
+  };
   DS.FighterJet3D = FighterJet3D;
   DS.ArmoredTank3D = ArmoredTank3D;
   DS.AttackHeli3D = AttackHeli3D;

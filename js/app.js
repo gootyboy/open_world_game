@@ -219,6 +219,7 @@
         }
       });
       row.appendChild(btn);
+      if (!isCore && !isGear && !isMed && !isAnyNuke && !isRestore && DS.getVehicleEnhancement && DS.getVehicleEnhancement(entry.kind)) { const rmBtn = document.createElement("button"); rmBtn.className = "inv-call-btn"; rmBtn.textContent = "🔧 Remove Core"; rmBtn.addEventListener("click", () => { const r = DS.removeVehicleCore && DS.removeVehicleCore(entry.kind, view3d); if (r && !r.ok) showToast(r.reason, 3000); else renderInventoryUI(); }); row.appendChild(rmBtn); }
       dom.invList.appendChild(row);
     }
   }
