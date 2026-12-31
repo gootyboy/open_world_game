@@ -277,21 +277,21 @@
         tentacles.push({ pivot: tPivot, baseAng, smashing: false });
       }
 
-      // 3. Boiling Acid Core Ring (34u) + Small-Nuke-Sized Nuclear Sea Aura Ring (180u)
+      // 3. Boiling Acid Core Ring (34u) + Clean Glowing Nuclear Sea Boundary Ring (180u, zero z-fighting!)
       const acidRing = new THREE.Mesh(
-        new THREE.RingGeometry(8, 34, 40),
-        new THREE.MeshBasicMaterial({ color: 0xa3ff12, transparent: true, opacity: 0.34, side: THREE.DoubleSide, fog: false })
+        new THREE.RingGeometry(10, 34, 40),
+        new THREE.MeshBasicMaterial({ color: 0xa3ff12, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false, fog: false })
       );
       acidRing.rotation.x = -Math.PI / 2;
-      acidRing.position.y = 0.42;
+      acidRing.position.y = 0.65;
       g.add(acidRing);
 
       const auraRing = new THREE.Mesh(
-        new THREE.RingGeometry(34, 180, 48),
-        new THREE.MeshBasicMaterial({ color: 0x39ff14, transparent: true, opacity: 0.18, side: THREE.DoubleSide, fog: false })
+        new THREE.TorusGeometry(180, 1.6, 8, 64),
+        new THREE.MeshBasicMaterial({ color: 0x39ff14, transparent: true, opacity: 0.55, depthWrite: false, fog: false })
       );
-      auraRing.rotation.x = -Math.PI / 2;
-      auraRing.position.y = 0.32;
+      auraRing.rotation.x = Math.PI / 2;
+      auraRing.position.y = 0.85;
       g.add(auraRing);
 
       // 4. Whirlpool Super Ring (hidden until 30s Super Attack!)
