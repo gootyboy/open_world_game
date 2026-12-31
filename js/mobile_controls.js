@@ -38,7 +38,15 @@
     const touchEnabled = isTouchDevice();
     if (!touchEnabled) return;
 
-    // Keep visibility synced with Play Mode (hide on Home Screen / Pause / Shop / Inventory / FullMap)
+    // Keep visibility & contextual buttons synced with Play Mode + Inventory + Active Vehicle!
+    const btnMed = document.getElementById("tbtn-med");
+    const btnRad = document.getElementById("tbtn-rad");
+    const btnScope = document.getElementById("tbtn-scope");
+    const btnSuper = document.getElementById("tbtn-super");
+    const btnRev = document.getElementById("tbtn-rev");
+    const btnDive = document.getElementById("tbtn-dive");
+    const btnHold = document.getElementById("tbtn-hold");
+
     setInterval(() => {
       const home = document.getElementById("home-screen");
       const shop = document.getElementById("shop-panel");
@@ -52,6 +60,25 @@
         (map && !map.classList.contains("hidden")) ||
         (pause && !pause.classList.contains("hidden"));
       wrap.classList.toggle("hidden", blocked);
+      if (blocked) return;
+
+      const items = (DS.inventory && Array.isArray(DS.inventory.items)) ? DS.inventory.items : [];
+      if (btnMed) btnMed.classList.toggle("hidden", !items.some((it) => it.kind === "medpack"));
+      if (btnRad) btnRad.classList.toggle("hidden", !items.some((it) => it.kind === "rad_away"));
+
+      const speedHud = document.getElementById("flight-speed-hud");
+      const inVehicle = Boolean(speedHud && !speedHud.classList.contains("hidden"));
+      const view = DS.shop && DS.shop._view3d;
+      const ac = view ? view._activeAircraft : null;
+      const isSub = Boolean(ac && ac.canDive);
+      const isAir = Boolean(ac && (ac.type === "airplane" || ac.type === "fighter" || ac.type === "helicopter" || ac.type === "attack_heli"));
+      const isLaserTank = Boolean(ac && ac.kind === "laser_tank");
+
+      if (btnScope) btnScope.classList.toggle("hidden", !isSub);
+      if (btnDive) btnDive.classList.toggle("hidden", !isSub);
+      if (btnSuper) btnSuper.classList.toggle("hidden", !isLaserTank);
+      if (btnRev) btnRev.classList.toggle("hidden", !inVehicle);
+      if (btnHold) btnHold.classList.toggle("hidden", !isAir);
     }, 220);
 
     // Multi-touch Left Virtual Joystick
@@ -69,10 +96,11 @@
     function resetJoystick() {
       joyPointerId = null;
       joyKnob.style.transform = "translate(0px, 0px)";
-      setDir("up", "w", "KeyW", false);
-      setDir("down", "s", "KeyS", false);
-      setDir("left", "a", "KeyA", false);
-      setDir("right", "d", "KeyD", false);
+      // Use Arrow keys (NOT "d"!) so steering right in a plane/heli NEVER triggers D (self-destruct eject)!
+      setDir("up", "ArrowUp", "ArrowUp", false);
+      setDir("down", "ArrowDown", "ArrowDown", false);
+      setDir("left", "ArrowLeft", "ArrowLeft", false);
+      setDir("right", "ArrowRight", "ArrowRight", false);
       setDir("shift", "Shift", "ShiftLeft", false);
     }
 
@@ -88,11 +116,11 @@
 
       const nx = dx / maxR;
       const ny = dy / maxR;
-      setDir("up", "w", "KeyW", ny < -0.28);
-      setDir("down", "s", "KeyS", ny > 0.28);
-      setDir("left", "a", "KeyA", nx < -0.28);
-      setDir("right", "d", "KeyD", nx > 0.28);
-      setDir("shift", "Shift", "ShiftLeft", dist > maxR * 0.82);
+      setDir("up", "ArrowUp", "ArrowUp", ny < -0.28);
+      setDir("down", "ArrowDown", "ArrowDown", ny > 0.28);
+      setDir("left", "ArrowLeft", "ArrowLeft", nx < -0.28);
+      setDir("right", "ArrowRight", "ArrowRight", nx > 0.28);
+      setDir("shift", "Shift", "ShiftLeft", dist > maxR * 0.88);
     }
 
     joyBase.addEventListener("pointerdown", (e) => {
