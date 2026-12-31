@@ -674,23 +674,28 @@
         }
       }
 
-      // 2.5. Boss 5× 360° Spinning SUPER LASER every 30s (3.0s warning -> 5 full spins flattening 48u landscape!)
+      // 2.5. Boss 5× 360° Spinning SUPER LASER every 30s (3.0s accelerating 5-spin dry wind-up -> 5 firing spins!)
       if (b.superState === "charging_bar") {
         b.superCharge = Math.min(30.0, (b.superCharge || 0) + dt);
         if (b.superCharge >= 30.0) {
           b.superState = "warning";
           b.superTimer = 3.0;
+          b.superStartAng = targetYaw - b.yaw;
+          if (b.laserBeam) b.laserBeam.visible = false;
           if (view3d.warZones && view3d.warZones.onWarAlert) {
-            view3d.warZones.onWarAlert({ type: "hit", text: "☢️ BOSS 360° SUPER LASER IN 3s! FLY UP OR BOOST OUT!" });
+            view3d.warZones.onWarAlert({ type: "hit", text: "☢️ BOSS 360° SUPER LASER SPOOLING UP (3s)! FLY UP OR BOOST OUT!" });
           }
         }
       } else if (b.superState === "warning") {
         b.superTimer -= dt;
+        // Visually spool up: accelerate through 5 full 360° dry spins (no laser yet!) over 3.0s
+        const prog = Math.max(0, Math.min(1, 1 - b.superTimer / 3.0));
+        b.sweepAng = (b.superStartAng || 0) + (5 * Math.PI * 2) * prog * prog;
+        if (b.turret) b.turret.rotation.y = b.sweepAng;
         if (b.superTimer <= 0) {
           b.superState = "firing";
-          b.superTimer = 2.5; // 5 full 360° spins over 2.5s (1 spin every 0.5s)!
+          b.superTimer = 2.5; // 5 full 360° firing spins over 2.5s (1 spin every 0.5s)!
           b.superCharge = 0;
-          b.sweepAng = targetYaw - b.yaw;
           b.superHitTick = 0;
           const r = (b.laserBeam && b.laserBeam.userData.cannonH) || 4.0;
           if (b.laserBeam) { b.laserBeam.visible = true; b.laserBeam.scale.set(r, r, 48); }
