@@ -346,7 +346,7 @@
         lon, lat,
         wx: base.wx, wy: waterY, wz: base.wz,
         zoneRadiusDeg: 48.0,
-        hp: 700, maxHp: 700,
+        hp: 400, maxHp: 400,
         engaged: false,
         despawnMs: Date.now() + 5 * 60 * 1000,
         spawned3D: false,
@@ -398,7 +398,7 @@
         lon, lat,
         wx: tx, wy: waterY, wz: tz,
         zoneRadiusDeg: 48.0,
-        hp: 700, maxHp: 700,
+        hp: 400, maxHp: 400,
         engaged: true,
         despawnMs: Date.now() + 60 * 60 * 1000,
         spawned3D: false,
@@ -676,7 +676,7 @@
 
       // Fast, relentless ocean pursuit (surges aggressively across the ocean!)
       if (dist < 480) {
-        const spd = (b.enraged ? 48.0 : 34.0) * dt;
+        const spd = (b.enraged ? 28.0 : 21.0) * dt;
         const dirX = (focus.x - b.wx) / (dist || 1);
         const dirZ = (focus.z - b.wz) / (dist || 1);
         // Surge straight in when > 18u, weave/flank around player when close!
@@ -830,8 +830,8 @@
           mesh.position.set(b.wx + k * 3.5, b.wy + 8.5, b.wz);
           this.group.add(mesh);
           this.projectiles.push({
-            kind: "acid", mesh, homing: true, speed: 125,
-            vx: (dx / len) * 125 + k * 14, vy: (dy / len) * 125, vz: (dz / len) * 125, life: 2.8,
+            kind: "acid", mesh, homing: true, speed: 95,
+            vx: (dx / len) * 95 + k * 14, vy: (dy / len) * 95, vz: (dz / len) * 95, life: 2.8,
           });
         }
       }
