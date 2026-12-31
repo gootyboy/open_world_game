@@ -432,6 +432,26 @@
               posAttr.needsUpdate = true;
               if (colAttr) colAttr.needsUpdate = true;
               if (geo.computeVertexNormals) geo.computeVertexNormals();
+              // Sync heightData.heights so player & vehicle ground physics detect the carved crater immediately!
+              const hd = chunk.heightData;
+              if (hd && hd.heights && hd.cols && hd.rows) {
+                const { cols, rows, step, ox, oy, oz, baseThickness } = hd;
+                for (let row = 0; row < rows; row++) {
+                  for (let col = 0; col < cols; col++) {
+                    const idx = row * cols + col;
+                    const wx = cx + ox + col * step, wz = cz + oy + row * step;
+                    const d = Math.hypot(wx - bx, wz - bz);
+                    if (d > carveR * 1.85) continue;
+                    const curY = oz + baseThickness + hd.heights[idx] * 0.5;
+                    if (curY <= 1.8) continue;
+                    const drop = d <= carveR
+                      ? Math.pow(1 - d / carveR, 2) * 1.15
+                      : (curY > 2.4 ? (1 - (d - carveR) / (carveR * 0.85)) * 1.9 : 0);
+                    const nextY = Math.max(1.75, curY - drop);
+                    hd.heights[idx] = (nextY - oz - baseThickness) * 2.0;
+                  }
+                }
+              }
             }
           }
         }
