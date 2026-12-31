@@ -98,12 +98,13 @@
     update(dt, view3d) {
       if (!view3d || !view3d.airports || !view3d.airports.aircraft) return;
       const list = view3d.airports.aircraft;
-      const ships = list.filter((v) => v && !v.destroyed && CARRIER_KINDS.has(v.kind || v.configKind));
+      const getKind = (v) => (v && (v.type || v.kind || v.configKind)) || "";
+      const ships = list.filter((v) => v && !v.destroyed && CARRIER_KINDS.has(getKind(v)));
       if (!ships.length) return;
 
       // 1. Auto-dock land vehicles driven onto/beside a warship deck
       for (const lv of list) {
-        if (!lv || lv.destroyed || !LAND_KINDS.has(lv.kind || lv.configKind)) continue;
+        if (!lv || lv.destroyed || !LAND_KINDS.has(getKind(lv))) continue;
         if (this.docked.has(lv)) continue;
         const p = lv.root && lv.root.position;
         if (!p) continue;
@@ -111,7 +112,7 @@
           const sp = ship.root && ship.root.position;
           if (!sp) continue;
           const dist = Math.hypot(p.x - sp.x, p.z - sp.z);
-          const dockR = (ship.kind === "carrier_player" ? 13.5 : 10.5);
+          const dockR = (getKind(ship) === "carrier_player" ? 18.0 : 12.5);
           if (dist < dockR) {
             this.docked.set(lv, { ship, localX: 0, localZ: 1.5, localYaw: 0 });
             lv.onWarshipDeck = ship;
@@ -140,7 +141,8 @@
         const cos = Math.cos(syaw), sin = Math.sin(syaw);
         const wx = sp.x + info.localX * cos + info.localZ * sin;
         const wz = sp.z - info.localX * sin + info.localZ * cos;
-        const deckY = sp.y + (DECK_HEIGHT[ship.kind || ship.configKind] || 2.5);
+        const sc = ship.scale || 1.0;
+        const deckY = sp.y + (ship.deckY ? ship.deckY * sc + 0.08 : (DECK_HEIGHT[getKind(ship)] || 2.5) * sc);
 
         // If player is driving the docked tank forward and shore is right beside the ship, undock onto land!
         if (view3d._activeAircraft === lv && Math.abs(lv.speed || 0) > 6) {
