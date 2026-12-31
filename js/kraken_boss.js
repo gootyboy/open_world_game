@@ -373,8 +373,8 @@
       const focus = view3d._activeAircraft ? view3d._activeAircraft.root.position : (view3d.player ? view3d.player.root.position : null);
       if (!focus) return { ok: false, reason: "Enter Play Mode first!" };
       const yaw = view3d._activeAircraft ? (view3d._activeAircraft.yaw || 0) : (view3d._playerYaw || 0);
-      const tx = focus.x + Math.sin(yaw) * 42;
-      const tz = focus.z + Math.cos(yaw) * 42;
+      const tx = focus.x + Math.sin(yaw) * 78;
+      const tz = focus.z + Math.cos(yaw) * 78;
       const inWater = (view3d.sampleFluidInfo && (view3d.sampleFluidInfo(focus.x, focus.z).inFluid || view3d.sampleFluidInfo(tx, tz).inFluid));
       if (!inWater) {
         if (view3d.warZones && view3d.warZones.onWarAlert) {
