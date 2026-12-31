@@ -365,7 +365,7 @@
 
     _carveLaserDestruction(b, fx, fz, r, view3d) {
       if (!view3d) return;
-      const pts = [16, 30, 44, 58];
+      const pts = [6, 12, 18, 24, 30, 36, 42, 48, 54, 60, 66];
       for (const dist of pts) {
         const bx = b.wx + fx * dist;
         const bz = b.wz + fz * dist;
@@ -412,8 +412,8 @@
               const cy = posAttr.getY(i);
               if (cy <= minLandY + 0.05) continue;
               const drop = d <= carveR
-                ? Math.pow(1 - d / carveR, 2) * 1.35
-                : (cy > minLandY + 0.6 ? (1 - (d - carveR) / (outerR - carveR)) * 1.4 : 0);
+                ? Math.pow(1 - d / carveR, 2) * 3.8
+                : (cy > minLandY + 0.6 ? (1 - (d - carveR) / (outerR - carveR)) * 2.6 : 0);
               if (drop <= 0) continue;
               const nextY = Math.max(minLandY, cy - drop);
               posAttr.setY(i, nextY);
@@ -440,8 +440,8 @@
                     const curY = oz + baseThickness + hd.heights[idx] * 0.5;
                     if (curY <= minLandY + 0.05) continue;
                     const drop = d <= carveR
-                      ? Math.pow(1 - d / carveR, 2) * 1.35
-                      : (curY > minLandY + 0.6 ? (1 - (d - carveR) / (outerR - carveR)) * 1.4 : 0);
+                      ? Math.pow(1 - d / carveR, 2) * 3.8
+                      : (curY > minLandY + 0.6 ? (1 - (d - carveR) / (outerR - carveR)) * 2.6 : 0);
                     if (drop <= 0) continue;
                     const nextY = Math.max(minLandY, curY - drop);
                     hd.heights[idx] = (nextY - oz - baseThickness) * 2.0;
