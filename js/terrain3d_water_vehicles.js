@@ -10,6 +10,7 @@
 
   Object.assign(DS.Terrain3DView.prototype, {
     findCarrierDeckAt(wx, wz, requireStill = true) {
+      if (this._skipCarrierDeck) return null;
       // 1. Check Player-Owned Aircraft Carriers (must be still when landing!)
       if (this.airports && this.airports.aircraft) {
         for (const ac of this.airports.aircraft) {
@@ -173,7 +174,9 @@
       const nextZ = pos.z + fwdZ * ac.speed * dt;
 
       // Stay in water & enforce solid ship-to-ship collisions (never pass through other warships!)
+      this._skipCarrierDeck = true;
       const nextFluid = this.sampleFluidInfo(nextX, nextZ);
+      this._skipCarrierDeck = false;
       if (nextFluid.inFluid) {
         const myRad =
           ac.type === "carrier_player" ? 7.8 * sc
@@ -227,9 +230,11 @@
       }
 
       // Submarine Diving (Shift = Dive, Space = Surface) vs Surface Boat Wave Buoyancy!
+      this._skipCarrierDeck = true;
       const baseWaterY = this.sampleRenderedSurfaceY(pos.x, pos.z);
       const surfY = baseWaterY !== null ? baseWaterY : pos.y;
       if (ac.canDive) {
+        this._skipCarrierDeck = false;
         const maxDive = (cfgSpd.maxDiveDepth || 14.0) * sc;
         if (diveInput !== 0) {
           ac.diveDepth = Math.max(0, Math.min(maxDive, (ac.diveDepth || 0) + diveInput * 5.2 * sc * dt));
@@ -244,6 +249,7 @@
         const probe = 1.6 * sc;
         const hF = this.sampleRenderedSurfaceY(pos.x + fwdX * probe, pos.z + fwdZ * probe);
         const hB = this.sampleRenderedSurfaceY(pos.x - fwdX * probe, pos.z - fwdZ * probe);
+        this._skipCarrierDeck = false;
         const wavePitch = hF !== null && hB !== null ? Math.atan2(hB - hF, probe * 2) * 0.65 : 0;
         ac.pitch += (Math.max(-0.35, Math.min(0.35, wavePitch)) - ac.pitch) * Math.min(1, dt * 5.0);
         ac.roll += (-turnInput * steerFactor * 0.18 - ac.roll) * Math.min(1, dt * 5.0);
