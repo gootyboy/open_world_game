@@ -905,15 +905,19 @@
 }
 .touch-row { display: flex; gap: 9px; pointer-events: none; }
 .touch-btn {
-  width: 56px; height: 56px; border-radius: 50%; border: 2px solid rgba(226, 232, 240, 0.55);
-  background: rgba(15, 23, 42, 0.68); color: #f8fafc; font-size: 0.92rem; font-weight: 800;
-  display: flex; align-items: center; justify-content: center; pointer-events: auto;
-  backdrop-filter: blur(4px); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  width: 62px; height: 62px; border-radius: 50%; border: 2px solid rgba(226, 232, 240, 0.55);
+  background: rgba(15, 23, 42, 0.72); color: #f8fafc; font-size: 1.15rem; font-weight: 800;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; pointer-events: auto;
+  backdrop-filter: blur(4px); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); line-height: 1;
 }
-.touch-btn.touch-sm { width: 44px; height: 44px; font-size: 1rem; }
-.touch-btn.touch-fire { background: rgba(185, 28, 28, 0.78); border-color: #f87171; }
-.touch-btn.touch-act { background: rgba(2, 132, 199, 0.78); border-color: #38bdf8; }
+.touch-btn small { font-size: 0.62rem; font-weight: 700; letter-spacing: 0.02em; opacity: 0.92; }
+.touch-btn.touch-sm { width: 50px; height: 50px; font-size: 0.98rem; }
+.touch-btn.touch-sm small { font-size: 0.56rem; }
+.touch-btn.touch-fire { background: rgba(185, 28, 28, 0.80); border-color: #f87171; }
+.touch-btn.touch-act { background: rgba(2, 132, 199, 0.80); border-color: #38bdf8; }
 .touch-btn.pressed { transform: scale(0.92); filter: brightness(1.25); }
+.shop-list, .inventory-list, .home-screen { -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+#fullmap-canvas { touch-action: none; }
 
 @media (max-width: 820px), (pointer: coarse) {
   .topbar { padding: 6px 10px; }

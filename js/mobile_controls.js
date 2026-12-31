@@ -144,6 +144,31 @@
         }
       });
     }
+
+    // 2-Finger Pinch-to-Zoom on 3D Viewport & Full-Screen Earth Map (smooth zoom in/out on iPad/mobile!)
+    const attachPinchZoom = (el, getTarget) => {
+      if (!el) return;
+      let lastDist = 0;
+      el.addEventListener("touchmove", (e) => {
+        if (e.touches.length === 2) {
+          e.preventDefault();
+          const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+          if (lastDist > 0) {
+            const delta = (lastDist - d) * 1.6;
+            const mx = (e.touches[0].clientX + e.touches[1].clientX) * 0.5;
+            const my = (e.touches[0].clientY + e.touches[1].clientY) * 0.5;
+            const tgt = getTarget();
+            if (tgt) tgt.dispatchEvent(new WheelEvent("wheel", { deltaY: delta, clientX: mx, clientY: my, bubbles: true, cancelable: true }));
+          }
+          lastDist = d;
+        }
+      }, { passive: false });
+      el.addEventListener("touchend", () => { lastDist = 0; });
+    };
+    const threeWrap = document.getElementById("three-container");
+    attachPinchZoom(threeWrap, () => threeWrap && threeWrap.querySelector("canvas"));
+    const fullmapCanvas = document.getElementById("fullmap-canvas");
+    attachPinchZoom(fullmapCanvas, () => fullmapCanvas);
   }
 
   DS.initMobileControls = initMobileControls;
