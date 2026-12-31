@@ -515,29 +515,46 @@
 
       if (!b.engaged || !b.spawned3D) return;
 
-      // 1. Land-Only Pursuit: chases player on dry land, stops cleanly at coastlines!
+      // 1. Smooth Land-Only Pursuit with Realistic Hill Pitch/Roll & Ground Following!
       const dx = focus.x - b.wx;
       const dz = focus.z - b.wz;
       const d = Math.hypot(dx, dz) || 1;
       const targetYaw = Math.atan2(dx, dz);
+      // Smooth angular turn instead of snapping
+      let yawDiff = Math.atan2(Math.sin(targetYaw - b.yaw), Math.cos(targetYaw - b.yaw));
+      b.yaw += Math.max(-1.6 * dt, Math.min(1.6 * dt, yawDiff));
       if (d > 14 && d < 260) {
         const step = 11.5 * dt;
-        const nx = b.wx + (dx / d) * step;
-        const nz = b.wz + (dz / d) * step;
+        const nx = b.wx + Math.sin(b.yaw) * step;
+        const nz = b.wz + Math.cos(b.yaw) * step;
         const inWater = view3d.sampleFluidInfo && view3d.sampleFluidInfo(nx, nz).inFluid;
         if (!inWater) {
           const nh = view3d.sampleWorldHeight(nx, nz);
           if (nh !== null) {
-            b.wx = nx; b.wz = nz; b.wy = nh;
-            b.yaw = targetYaw;
-            // Update map lon/lat as boss chases you across land!
+            b.wx = nx; b.wz = nz;
             const ll = rw.worldXZToLonLat(b.wx, b.wz, tileSpan);
             b.lon = ll.lon; b.lat = ll.lat;
           }
         }
       }
+      // Sample 4 footprint corners to smoothly match hill elevation, pitch (up/down slope), and roll (side tilt)!
+      const sinY = Math.sin(b.yaw), cosY = Math.cos(b.yaw);
+      const hC = view3d.sampleWorldHeight(b.wx, b.wz);
+      const hF = view3d.sampleWorldHeight(b.wx + sinY * 5.0, b.wz + cosY * 5.0);
+      const hB = view3d.sampleWorldHeight(b.wx - sinY * 5.0, b.wz - cosY * 5.0);
+      const hL = view3d.sampleWorldHeight(b.wx - cosY * 3.5, b.wz + sinY * 3.5);
+      const hR = view3d.sampleWorldHeight(b.wx + cosY * 3.5, b.wz - sinY * 3.5);
+      const baseH = hC !== null ? hC : b.wy;
+      const targetY = (baseH + (hF ?? baseH) + (hB ?? baseH)) / 3;
+      const lerpK = 1 - Math.exp(-8.0 * dt);
+      b.wy += (targetY - b.wy) * lerpK;
+      const tPitch = Math.max(-0.55, Math.min(0.55, Math.atan2((hB ?? baseH) - (hF ?? baseH), 10.0)));
+      const tRoll = Math.max(-0.42, Math.min(0.42, Math.atan2((hR ?? baseH) - (hL ?? baseH), 7.0)));
+      b.pitch = (b.pitch || 0) + (tPitch - (b.pitch || 0)) * lerpK;
+      b.roll = (b.roll || 0) + (tRoll - (b.roll || 0)) * lerpK;
+      b.mesh.rotation.order = "YXZ";
       b.mesh.position.set(b.wx, b.wy, b.wz);
-      b.mesh.rotation.y = b.yaw;
+      b.mesh.rotation.set(b.pitch, b.yaw, b.roll);
       if (b.turret) b.turret.rotation.y = (b.laserState === "firing" ? b.fireYaw : targetYaw) - b.yaw;
 
       // Solid hull collision: prevent driving underneath or inside the colossal Boss tank!
