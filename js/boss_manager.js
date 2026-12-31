@@ -471,9 +471,21 @@
       }
     }
 
-    firePlayerSuperLaser(view3d) {
+    getPlayerLaserTank(view3d) {
       const ac = view3d && view3d._activeAircraft;
-      if (!ac || ac.kind !== "laser_tank" || this.playerSuperCharge < 30.0) return false;
+      if (!ac) return null;
+      if ((ac.type || ac.kind) === "laser_tank") return ac;
+      if (this.warshipDeck && this.warshipDeck.getDockedVehicles) {
+        for (const lv of this.warshipDeck.getDockedVehicles(ac)) {
+          if (lv && (lv.type || lv.kind) === "laser_tank") return lv;
+        }
+      }
+      return null;
+    }
+
+    firePlayerSuperLaser(view3d) {
+      const ac = this.getPlayerLaserTank(view3d);
+      if (!ac || this.playerSuperCharge < 30.0) return false;
       this.playerSuperCharge = 0;
       const THREE = global.THREE;
       const p = ac.root.position;
@@ -495,6 +507,9 @@
       if (this.boss && this.boss.spawned3D && Math.hypot(this.boss.wx - p.x, this.boss.wz - p.z) <= 52) {
         this.hitBossAt(this.boss.wx, this.boss.wy + 2.5, this.boss.wz, 10, 30, view3d);
       }
+      if (this.kraken && this.kraken.boss && this.kraken.boss.spawned3D && Math.hypot(this.kraken.boss.wx - p.x, this.kraken.boss.wz - p.z) <= 58) {
+        this.kraken.hitKrakenAt(this.kraken.boss.wx, this.kraken.boss.wy + 6.0, this.kraken.boss.wz, 12, 45, view3d);
+      }
       for (let i = this.minions.length - 1; i >= 0; i--) {
         if (Math.hypot(this.minions[i].x - p.x, this.minions[i].z - p.z) <= 52) {
           this.group.remove(this.minions[i].mesh);
@@ -513,15 +528,15 @@
       if (!focus || !view3d) return;
       if (this.warshipDeck) this.warshipDeck.update(dt, view3d);
       if (this.kraken) this.kraken.update(dt, view3d);
-      const activeAc = view3d._activeAircraft;
-      if (activeAc && activeAc.kind === "laser_tank") {
+      const laserTank = this.getPlayerLaserTank(view3d);
+      if (laserTank) {
         this.playerSuperCharge = Math.min(30.0, this.playerSuperCharge + dt);
       }
       if (this.playerSuperTimer > 0) {
         this.playerSuperTimer -= dt;
         this.playerSuperAng += dt * Math.PI * 4.0; // 5 full 360° spins in 2.5s!
         if (this.playerSuperMesh) {
-          if (activeAc) this.playerSuperMesh.position.set(activeAc.root.position.x, activeAc.root.position.y + 1.8, activeAc.root.position.z);
+          if (laserTank) this.playerSuperMesh.position.set(laserTank.root.position.x, laserTank.root.position.y + 1.8, laserTank.root.position.z);
           this.playerSuperMesh.rotation.y = this.playerSuperAng;
           if (this.playerSuperTimer <= 0) this.playerSuperMesh.visible = false;
         }

@@ -95,6 +95,15 @@
       this.docked = new Map(); // landVehicle -> { ship, localX, localZ, localYaw }
     }
 
+    getDockedVehicles(ship) {
+      if (!ship) return [];
+      const out = [];
+      for (const [lv, info] of this.docked.entries()) {
+        if (info && info.ship === ship && lv && !lv.destroyed) out.push(lv);
+      }
+      return out;
+    }
+
     update(dt, view3d) {
       if (!view3d || !view3d.airports || !view3d.airports.aircraft) return;
       const list = view3d.airports.aircraft;

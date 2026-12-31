@@ -128,12 +128,24 @@
 
     fireMilitaryWeapon() {
       const ac = this._activeAircraft;
-      if (!ac || !ac.isMilitary || !this.warZones) return;
-      const pos = ac.root.position;
+      if (!ac || !this.warZones) return;
       const fwdX = Math.sin(ac.yaw);
       const fwdZ = Math.cos(ac.yaw);
-      const fwdY = ac.type === "tank" ? 0.14 : -Math.sin(ac.pitch || 0);
-      this.warZones.firePlayerWeapon(pos.x, pos.y + 0.8 * ac.scale, pos.z, fwdX, fwdY, fwdZ, ac.type, this);
+      if (ac.isMilitary) {
+        const pos = ac.root.position;
+        const fwdY = ac.type === "tank" ? 0.14 : -Math.sin(ac.pitch || 0);
+        this.warZones.firePlayerWeapon(pos.x, pos.y + 0.8 * ac.scale, pos.z, fwdX, fwdY, fwdZ, ac.type, this);
+      }
+      // Also fire any docked land vehicle's cannon/laser on a warship deck!
+      const deckMgr = DS.bossManager && DS.bossManager.warshipDeck;
+      if (deckMgr && deckMgr.getDockedVehicles) {
+        for (const lv of deckMgr.getDockedVehicles(ac)) {
+          if (!lv || !lv.isMilitary || !lv.root) continue;
+          const lp = lv.root.position;
+          const lvType = lv.type || lv.kind || "tank";
+          this.warZones.firePlayerWeapon(lp.x, lp.y + 1.1 * (lv.scale || 1), lp.z, fwdX, 0.08, fwdZ, lvType, this);
+        }
+      }
     },
 
     deployMilitaryFlares() {

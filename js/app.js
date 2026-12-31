@@ -778,7 +778,7 @@
         return;
       }
       if (state.appMode === "play" && (e.key === "x" || e.key === "X") && view3d._activeAircraft && view3d._activeAircraft.isMilitary) { e.preventDefault(); if (view3d.deployMilitaryFlares) view3d.deployMilitaryFlares(); return; }
-      if (state.appMode === "play" && (e.key === "c" || e.key === "C") && view3d._activeAircraft && view3d._activeAircraft.kind === "laser_tank") { e.preventDefault(); if (DS.bossManager && DS.bossManager.firePlayerSuperLaser) DS.bossManager.firePlayerSuperLaser(view3d); return; }
+      if (state.appMode === "play" && (e.key === "c" || e.key === "C") && DS.bossManager && DS.bossManager.getPlayerLaserTank && DS.bossManager.getPlayerLaserTank(view3d)) { e.preventDefault(); DS.bossManager.firePlayerSuperLaser(view3d); return; }
       // Pressing H uses a Field Medpack (+50% HP)!
       if (state.appMode === "play" && (e.key === "h" || e.key === "H") && view3d.nukes && DS.inventory) {
         e.preventDefault();
@@ -970,7 +970,7 @@
         rows.push(`<div class="timer-pill timer-surge" style="background:linear-gradient(90deg,rgba(239,68,68,0.45) ${sPct}%,rgba(15,23,42,0.85) ${sPct}%);"><span>⚡ Boss 360° Super</span><span class="timer-clock">${b.superState === "firing" ? "FIRING!" : b.superState === "warning" ? "FLY UP!" : `${sPct}%`}</span></div>`);
       }
     }
-    if (DS.bossManager && view3d._activeAircraft && view3d._activeAircraft.kind === "laser_tank") {
+    if (DS.bossManager && DS.bossManager.getPlayerLaserTank && DS.bossManager.getPlayerLaserTank(view3d)) {
       const pPct = Math.min(100, Math.round(((DS.bossManager.playerSuperCharge || 0) / 30) * 100));
       rows.push(`<div class="timer-pill timer-drop" style="background:linear-gradient(90deg,rgba(56,189,248,0.45) ${pPct}%,rgba(15,23,42,0.85) ${pPct}%);"><span>⚡ 360° Super [C]</span><span class="timer-clock">${pPct >= 100 ? "READY!" : `${pPct}%`}</span></div>`);
     }
