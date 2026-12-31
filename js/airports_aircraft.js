@@ -797,7 +797,7 @@
       map.delete(key);
       for (let i = this.aircraft.length - 1; i >= 0; i--) {
         const ac = this.aircraft[i];
-        if (ac.airportKey === key) this.spawnCrashDebris(ac, false);
+        if (ac.airportKey === key && !ac.movedByPlayer) this.spawnCrashDebris(ac, false);
       }
       return true;
     }
