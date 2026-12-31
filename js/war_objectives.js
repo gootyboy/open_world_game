@@ -12,9 +12,9 @@
   "use strict";
 
   const DS = (global.DiamondSquare = global.DiamondSquare || {});
-  const COIN_STORAGE_KEY = "open_world_game_coins_v24";
+  const COIN_STORAGE_KEY = "open_world_game_coins_v25";
   try {
-    global.localStorage.removeItem("open_world_game_coins_v23");
+    global.localStorage.removeItem("open_world_game_coins_v24");
   } catch (_e) {}
 
   class CoinManager {
