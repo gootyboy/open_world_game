@@ -198,7 +198,7 @@
         el.style.opacity = "0";
       } else {
         el.classList.remove("hidden");
-        el.style.opacity = String(Math.min(0.92, alpha));
+        el.style.opacity = String(Math.min(1.0, alpha));
       }
     }
 
@@ -495,12 +495,12 @@
     _spawnMines(b) {
       const THREE = global.THREE;
       const mineMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.35, emissive: 0x16a34a, emissiveIntensity: 0.65 });
-      for (let i = 0; i < 10; i++) {
-        const ang = (i / 10) * Math.PI * 2 + Math.random() * 0.4;
-        const rad = 18 + Math.random() * 36;
+      for (let i = 0; i < 24; i++) {
+        const ang = (i / 24) * Math.PI * 2 + Math.random() * 0.35;
+        const rad = 18 + Math.random() * 155; // Spread across the entire nuclear sea zone!
         const mx = b.wx + Math.sin(ang) * rad;
         const mz = b.wz + Math.cos(ang) * rad;
-        const my = b.wy + (i % 3 === 0 ? -3.2 : 0.35);
+        const my = b.wy + (i % 4 === 0 ? -3.2 : 0.35);
         const mesh = new THREE.Mesh(this._mineGeo, mineMat);
         mesh.position.set(mx, my, mz);
         this.group.add(mesh);
