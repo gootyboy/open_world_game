@@ -162,7 +162,7 @@
         const wz = base.wz;
         if (Math.hypot(wx - fx, wz - fz) > activeDist) continue;
         const key = `rw_ap_${lon}_${lat}_${wrapIdx}`;
-        if (this.airports.has(key) || this.destroyedHubKeys.has(key) || this._scannedCells.get(key) === loadedSig) continue;
+        if (this.airports.has(key) || this.destroyedHubKeys.has(key) || this._scannedCells.get(key) === loadedSig || (view3d.nukes && view3d.nukes.isLonLatWasteland(lon, lat))) continue;
         if (view3d.sampleWorldHeight(wx, wz) === null) continue;
         this._scannedCells.set(key, loadedSig);
         this._trySpawnAirportInBounds(view3d, wx - apSearchR, wx + apSearchR, wz - apSearchR, wz + apSearchR, tileSpan, key, 9, true);
@@ -177,7 +177,7 @@
           const wz = base.wz;
           if (Math.hypot(wx - fx, wz - fz) > activeDist) continue;
           const key = `rw_hp_${lon}_${lat}_${wrapIdx}`;
-          if (this.helipads.has(key) || this.destroyedHubKeys.has(key) || this._scannedCells.get(key) === loadedSig) continue;
+          if (this.helipads.has(key) || this.destroyedHubKeys.has(key) || this._scannedCells.get(key) === loadedSig || (view3d.nukes && view3d.nukes.isLonLatWasteland(lon, lat))) continue;
           if (view3d.sampleWorldHeight(wx, wz) === null) continue;
           this._scannedCells.set(key, loadedSig);
           this._trySpawnHelipadInBounds(view3d, wx - apSearchR, wx + apSearchR, wz - apSearchR, wz + apSearchR, tileSpan, key, 9);
@@ -194,7 +194,7 @@
           const wz = base.wz;
           if (Math.hypot(wx - fx, wz - fz) > activeDist) continue;
           const key = `rw_lot_${lon}_${lat}_${wrapIdx}`;
-          if (this.parkingLots.has(key) || this.destroyedHubKeys.has(key) || this._scannedCells.get(key) === loadedSig) continue;
+          if (this.parkingLots.has(key) || this.destroyedHubKeys.has(key) || this._scannedCells.get(key) === loadedSig || (view3d.nukes && view3d.nukes.isLonLatWasteland(lon, lat))) continue;
           if (view3d.sampleWorldHeight(wx, wz) === null) continue;
           this._scannedCells.set(key, loadedSig);
           this._trySpawnParkingLotInBounds(view3d, wx - apSearchR, wx + apSearchR, wz - apSearchR, wz + apSearchR, tileSpan, key, 9, true);

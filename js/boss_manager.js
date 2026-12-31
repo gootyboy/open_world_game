@@ -70,10 +70,12 @@
 
       this.boss = null; // { level, name, lon, lat, wx, wy, wz, yaw, hp, maxHp, engaged, despawnMs, mesh, turret, laserBeam, spawned3D, chargeTimer, fireTimer, shellTimer }
       this.allies = [];
+      this.minions = []; // Mini-Cyber Rovers deployed from the Boss!
       this.shells = [];
       this._autoSpawnTimer = 12 * 60; // 12 minutes natural random spawn
       this._time = 0;
       this._allyTick = 0;
+      this._minionSpawnTimer = 3.0;
       this._beamGeo = new THREE.CylinderGeometry(0.9, 1.5, 240, 12, 1, true);
       this._laserGeo = new THREE.CylinderGeometry(0.32, 0.32, 1, 8);
       this._laserGeo.rotateX(Math.PI / 2);
@@ -117,15 +119,26 @@
       emitter.position.set(0, 0.2, 10.8);
       turret.add(emitter);
 
-      // Dynamic Sweeping Crimson Laser Beam
+      // Dynamic Sweeping Crimson Laser Beam (angled from turret emitter down to ground!)
       const laserBeam = new THREE.Mesh(
         this._laserGeo,
-        new THREE.MeshBasicMaterial({ color: 0xff1e42, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, fog: false })
+        new THREE.MeshBasicMaterial({ color: 0xff1e42, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, fog: false })
       );
       laserBeam.position.set(0, 0.2, 10.8);
+      laserBeam.rotation.x = 0.08;
       laserBeam.visible = false;
       turret.add(laserBeam);
       g.add(turret);
+
+      // Sweeping Ground Scorch Plasma Ring (from emitter down to ground across full circle!)
+      const sweepRing = new THREE.Mesh(
+        new THREE.RingGeometry(4.0, 62.0, 36),
+        new THREE.MeshBasicMaterial({ color: 0xff1e42, transparent: true, opacity: 0.22, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
+      );
+      sweepRing.rotation.x = -Math.PI / 2;
+      sweepRing.position.y = 0.45;
+      sweepRing.visible = false;
+      g.add(sweepRing);
 
       // Tall Pulsing Red Sky Beacon
       const beacon = new THREE.Mesh(
@@ -135,14 +148,28 @@
       beacon.position.y = 120;
       g.add(beacon);
 
-      return { g, turret, laserBeam };
+      return { g, turret, laserBeam, sweepRing };
+    }
+
+    _buildMiniRoverMesh() {
+      const THREE = global.THREE;
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.85, 3.8), new THREE.MeshLambertMaterial({ color: 0x111827 }));
+      body.position.y = 0.65;
+      g.add(body);
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.2, 3.2), new THREE.MeshBasicMaterial({ color: 0xff1e42 }));
+      stripe.position.y = 1.05;
+      g.add(stripe);
+      return g;
     }
 
     clearBoss() {
       if (this.boss && this.boss.mesh) this.group.remove(this.boss.mesh);
       for (const a of this.allies) this.group.remove(a.mesh);
+      for (const m of this.minions) this.group.remove(m.mesh);
       for (const s of this.shells) this.group.remove(s.mesh);
       this.allies.length = 0;
+      this.minions.length = 0;
       this.shells.length = 0;
       this.boss = null;
     }
@@ -180,16 +207,19 @@
         zoneRadiusDeg: 10.0,
         wx: 0, wy: 0, wz: 0,
         yaw: 0,
-        hp: 60,
-        maxHp: 60,
+        hp: 180,
+        maxHp: 180,
         engaged: false,
         despawnMs: Date.now() + 5 * 60 * 1000, // 5-minute wait window before leaving!
         mesh: null,
         turret: null,
         laserBeam: null,
+        sweepRing: null,
         spawned3D: false,
         laserState: "idle", // "idle" | "charging" | "firing"
-        laserTimer: 3.0,
+        laserTimer: 2.5,
+        laserHitTick: 0,
+        sweepAng: 0,
         shellTimer: 2.5,
       };
       this._autoSpawnTimer = 12 * 60;
@@ -218,6 +248,19 @@
 
     hitBossAt(sx, sy, sz, hitRad, dmg, view3d) {
       if (!this.boss || !this.boss.spawned3D) return false;
+      for (let i = this.minions.length - 1; i >= 0; i--) {
+        const m = this.minions[i];
+        if (Math.hypot(m.x - sx, m.z - sz) < 3.0 + hitRad && Math.abs(sy - (m.y + 0.8)) < 3.5) {
+          m.hp -= (dmg || 1);
+          if (m.hp <= 0) {
+            this.group.remove(m.mesh);
+            this.minions.splice(i, 1);
+            if (view3d && view3d.warZones) view3d.warZones._spawnExplosion(m.x, m.y + 0.8, m.z, 5, true, view3d, null);
+            if (DS.coins) DS.coins.add(200, "Mini-Cyber Rover Destroyed!");
+          }
+          return true;
+        }
+      }
       if (Math.hypot(this.boss.wx - sx, this.boss.wz - sz) < 7.5 + hitRad && Math.abs(sy - (this.boss.wy + 2.8)) < 6.5) {
         this.boss.engaged = true;
         this.boss.hp = Math.max(0, this.boss.hp - (dmg || 1));
@@ -290,7 +333,7 @@
           const hy = view3d.sampleWorldHeight(b.wx, b.wz);
           b.wy = hy !== null ? hy : 2;
           const built = this._buildBossMesh();
-          b.mesh = built.g; b.turret = built.turret; b.laserBeam = built.laserBeam;
+          b.mesh = built.g; b.turret = built.turret; b.laserBeam = built.laserBeam; b.sweepRing = built.sweepRing;
           b.mesh.position.set(b.wx, b.wy, b.wz);
           this.group.add(b.mesh);
           b.spawned3D = true;
@@ -325,38 +368,116 @@
       }
       b.mesh.position.set(b.wx, b.wy, b.wz);
       b.mesh.rotation.y = b.yaw;
-      if (b.turret) b.turret.rotation.y = targetYaw - b.yaw;
+      if (b.turret && b.laserState !== "firing") b.turret.rotation.y = targetYaw - b.yaw;
 
-      // 2. Coastal / Land Crimson Laser Attack (only hits if player is within 65 units — far ocean is out of reach!)
+      // 2. 360° Sweeping Ground-to-Emitter Crimson Laser Attack (hits everything in its ground circle within 65 units!)
       b.laserTimer -= dt;
       if (b.laserState === "idle" && b.laserTimer <= 0 && d <= 65) {
         b.laserState = "charging";
-        b.laserTimer = 1.5;
-        if (b.laserBeam) { b.laserBeam.visible = true; b.laserBeam.scale.set(0.35, 0.35, Math.min(68, d)); }
+        b.laserTimer = 1.4;
+        b.sweepAng = targetYaw - b.yaw;
+        if (b.laserBeam) { b.laserBeam.visible = true; b.laserBeam.scale.set(0.4, 0.4, 62); }
+        if (b.sweepRing) { b.sweepRing.visible = true; b.sweepRing.material.opacity = 0.14; }
         if (view3d.warZones && view3d.warZones.onWarAlert) {
-          view3d.warZones.onWarAlert({ type: "start", text: "🔴 OMEGA LASER CHARGING! Take cover or move out of range!" });
+          view3d.warZones.onWarAlert({ type: "start", text: "🔴 360° OMEGA LASER SWEEP CHARGING! Get out of the red circle!" });
         }
       } else if (b.laserState === "charging") {
-        if (b.laserBeam) b.laserBeam.scale.set(0.45, 0.45, Math.min(68, d));
+        if (b.laserBeam) b.laserBeam.scale.set(0.55, 0.55, 62);
+        if (b.sweepRing) b.sweepRing.material.opacity = 0.12 + 0.12 * Math.sin(this._time * 16);
         if (b.laserTimer <= 0) {
           b.laserState = "firing";
-          b.laserTimer = 1.2;
-          if (b.laserBeam) b.laserBeam.scale.set(2.2, 2.2, Math.min(68, d));
-          if (d <= 65 && view3d.warZones && view3d.warZones._applyPlayerHit) {
+          b.laserTimer = 2.2;
+          b.laserHitTick = 0;
+          if (b.laserBeam) b.laserBeam.scale.set(2.8, 2.8, 64);
+          if (b.sweepRing) b.sweepRing.material.opacity = 0.34;
+        }
+      } else if (b.laserState === "firing") {
+        // Sweep the turret & laser beam in a full 360° circle angled down to the ground!
+        b.sweepAng += dt * Math.PI * 1.45;
+        if (b.turret) b.turret.rotation.y = b.sweepAng;
+        if (b.laserBeam) {
+          b.laserBeam.rotation.x = 0.06 + 0.04 * Math.sin(this._time * 10);
+          b.laserBeam.scale.set(2.6, 2.6, 64);
+        }
+        b.laserHitTick -= dt;
+        if (b.laserHitTick <= 0 && d <= 65) {
+          b.laserHitTick = 0.55;
+          const ac = view3d._activeAircraft;
+          if (ac && ac.armorHp > 3) {
+            ac.armorHp -= 3;
+            if (view3d.warZones && view3d.warZones.onWarAlert) {
+              view3d.warZones.onWarAlert({ type: "hit", text: `🔴 OMEGA LASER SWEEP HIT! ${ac.label} (${ac.armorHp}/${ac.maxArmorHp} HP)` });
+            }
+          } else if (view3d.warZones && view3d.warZones._applyPlayerHit) {
             view3d.warZones._applyPlayerHit(view3d);
           }
-          // Damage nearby city buildings ONLY while engaged!
           if (view3d.cities && view3d.cities.damageBuildingsInBlast) {
-            view3d.cities.damageBuildingsInBlast(focus.x, focus.z, 10, view3d);
+            view3d.cities.damageBuildingsInBlast(focus.x, focus.z, 14, view3d);
           }
         }
-      } else if (b.laserState === "firing" && b.laserTimer <= 0) {
-        b.laserState = "idle";
-        b.laserTimer = 4.2;
-        if (b.laserBeam) b.laserBeam.visible = false;
+        if (b.laserTimer <= 0) {
+          b.laserState = "idle";
+          b.laserTimer = 2.8;
+          if (b.laserBeam) b.laserBeam.visible = false;
+          if (b.sweepRing) b.sweepRing.visible = false;
+        }
       }
 
-      // 3. Custom Country Allied Reinforcements chip away at the Boss alongside you!
+      // 3. Deploy Mini-Cyber Rovers out of the Omega Laser Tank to swarm & flank the player!
+      const THREE = global.THREE;
+      this._minionSpawnTimer -= dt;
+      if (this._minionSpawnTimer <= 0 && this.minions.length < 5) {
+        this._minionSpawnTimer = 8.5;
+        for (let k = 0; k < 2 && this.minions.length < 5; k++) {
+          const ang = b.yaw + Math.PI + (k === 0 ? -0.55 : 0.55);
+          const mx = b.wx + Math.sin(ang) * 9.5, mz = b.wz + Math.cos(ang) * 9.5;
+          const my = view3d.sampleWorldHeight(mx, mz);
+          if (my === null) continue;
+          const mesh = this._buildMiniRoverMesh();
+          mesh.position.set(mx, my, mz);
+          this.group.add(mesh);
+          this.minions.push({ mesh, x: mx, y: my, z: mz, hp: 3, fireTimer: 2.0 + k * 0.8 });
+        }
+      }
+      for (const m of this.minions) {
+        const mdx = focus.x - m.x, mdz = focus.z - m.z;
+        const md = Math.hypot(mdx, mdz) || 1;
+        if (md > 11) {
+          const nx = m.x + (mdx / md) * 16.5 * dt, nz = m.z + (mdz / md) * 16.5 * dt;
+          if (!view3d.sampleFluidInfo || !view3d.sampleFluidInfo(nx, nz).inFluid) {
+            const nh = view3d.sampleWorldHeight(nx, nz);
+            if (nh !== null) { m.x = nx; m.z = nz; m.y = nh; }
+          }
+        }
+        m.mesh.position.set(m.x, m.y, m.z);
+        m.mesh.rotation.y = Math.atan2(mdx, mdz);
+        m.fireTimer -= dt;
+        if (m.fireTimer <= 0 && md < 55) {
+          m.fireTimer = 2.6 + Math.random();
+          const sMesh = new THREE.Mesh(this._shellGeo, new THREE.MeshBasicMaterial({ color: 0xff1e42 }));
+          sMesh.position.set(m.x, m.y + 1.0, m.z);
+          this.group.add(sMesh);
+          this.shells.push({ mesh: sMesh, vx: (mdx / md) * 42, vy: 0, vz: (mdz / md) * 42, life: 1.8 });
+        }
+      }
+      for (let i = this.shells.length - 1; i >= 0; i--) {
+        const s = this.shells[i];
+        s.life -= dt;
+        s.mesh.position.x += s.vx * dt;
+        s.mesh.position.z += s.vz * dt;
+        const hitP = Math.hypot(s.mesh.position.x - focus.x, s.mesh.position.z - focus.z) < 2.6;
+        if (hitP || s.life <= 0) {
+          this.group.remove(s.mesh);
+          this.shells.splice(i, 1);
+          if (hitP) {
+            const ac = view3d._activeAircraft;
+            if (ac && ac.armorHp > 1) ac.armorHp -= 1;
+            else if (view3d.warZones && view3d.warZones._applyPlayerHit) view3d.warZones._applyPlayerHit(view3d);
+          }
+        }
+      }
+
+      // 4. Custom Country Allied Reinforcements chip away at the Boss alongside you!
       if (DS.customCountry && DS.customCountry.hasCountry()) {
         this._allyTick += dt;
         if (this._allyTick >= 5.0) {

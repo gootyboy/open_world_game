@@ -12,18 +12,23 @@
   "use strict";
 
   const DS = (global.DiamondSquare = global.DiamondSquare || {});
-  const COIN_STORAGE_KEY = "open_world_game_coins_v22";
+  const COIN_STORAGE_KEY = "open_world_game_coins_v23";
   try {
-    global.localStorage.removeItem("open_world_game_coins_v21");
-    global.localStorage.removeItem("open_world_game_grant_1m_v3");
+    global.localStorage.removeItem("open_world_game_coins_v22");
+    global.localStorage.removeItem("open_world_game_grant_50k_v1");
   } catch (_e) {}
 
   class CoinManager {
     constructor() {
-      this.balance = 0;
+      this.balance = 3000;
       try {
-        const saved = Number(global.localStorage.getItem(COIN_STORAGE_KEY));
-        if (Number.isFinite(saved) && saved >= 0) this.balance = Math.floor(saved);
+        const raw = global.localStorage.getItem(COIN_STORAGE_KEY);
+        if (raw !== null) {
+          const saved = Number(raw);
+          if (Number.isFinite(saved) && saved >= 0) this.balance = Math.floor(saved);
+        } else {
+          global.localStorage.setItem(COIN_STORAGE_KEY, String(this.balance));
+        }
       } catch (_e) {}
       this._hudEl = null;
       this._countEl = null;

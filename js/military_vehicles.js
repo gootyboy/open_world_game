@@ -517,6 +517,7 @@
         y = sy !== null ? sy + 0.16 : pPos.y + 0.16;
       }
 
+      v.kind = kind;
       v.movedByPlayer = true;
       v.root.position.set(sx, y, sz);
       v.yaw = yaw;
@@ -608,9 +609,10 @@
     }
   }
 
-  const INV_STORAGE_KEY = "open_world_game_inventory_v22";
+  const INV_STORAGE_KEY = "open_world_game_inventory_v23";
   try {
-    global.localStorage.removeItem("open_world_game_inventory_v21");
+    global.localStorage.removeItem("open_world_game_inventory_v22");
+    global.localStorage.removeItem("open_world_game_grant_rover_v1");
   } catch (_e) {}
 
   class VehicleInventory {
@@ -673,8 +675,8 @@
   }
 
   DS.inventory = new VehicleInventory();
-  const EQUIPPED_ARMOR_KEY = "open_world_game_equipped_armor_v16";
-  try { global.localStorage.removeItem("open_world_game_equipped_armor_v15"); } catch (_e) {}
+  const EQUIPPED_ARMOR_KEY = "open_world_game_equipped_armor_v17";
+  try { global.localStorage.removeItem("open_world_game_equipped_armor_v16"); } catch (_e) {}
   let _equippedArmor = null;
   try { _equippedArmor = global.localStorage.getItem(EQUIPPED_ARMOR_KEY) || null; } catch (_e) {}
 
@@ -712,7 +714,8 @@
   };
 
   // Permanent single-use Uranium / Plutonium Vehicle Enhancements (max 1 enhance per vehicle!)
-  const ENHANCE_STORAGE_KEY = "open_world_game_enhancements_v1";
+  const ENHANCE_STORAGE_KEY = "open_world_game_enhancements_v2";
+  try { global.localStorage.removeItem("open_world_game_enhancements_v1"); } catch (_e) {}
   let _vehicleEnhancements = {};
   try {
     const rawEnh = global.localStorage.getItem(ENHANCE_STORAGE_KEY);
