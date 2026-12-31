@@ -960,17 +960,6 @@
     }
   }
 
-  // One-time testing grant (+20,000 coins) — strip after boss testing
-  try {
-    const GRANT_KEY = "open_world_game_test_grant_kraken_v5";
-    if (global.localStorage && !global.localStorage.getItem(GRANT_KEY)) {
-      global.localStorage.setItem(GRANT_KEY, "1");
-      setTimeout(() => {
-        if (DS.coins && DS.coins.add) DS.coins.add(20000, "One-time Kraken test grant (+20,000 🪙)");
-      }, 600);
-    }
-  } catch (_) {}
-
   DS.KrakenSub3D = createKrakenSub;
   DS.WarshipDeckManager = WarshipDeckManager;
   DS.KrakenBossManager = KrakenBossManager;
