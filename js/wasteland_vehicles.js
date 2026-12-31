@@ -92,21 +92,49 @@
       v.armorHp = hp;
       v.maxArmorHp = hp;
 
-      const body = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.92, 4.5), obsidian);
-      body.position.set(0, 0.95, 0);
+      // Sculpted 6x6 Armored Cyber-Rover (replaces tank shell with sleek sloped cyber-chassis & 6 off-road wheels!)
+      if (v.exteriorGroup && v.exteriorGroup.clear) v.exteriorGroup.clear();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.78, 4.4), gunmetal);
+      body.position.set(0, 0.88, 0);
       v.exteriorGroup.add(body);
-      const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.52, 2.1), cyanVisor);
-      canopy.position.set(0, 1.55, 0.55);
+      const hood = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.45, 1.3), obsidian);
+      hood.position.set(0, 0.92, 2.25);
+      hood.rotation.x = 0.35;
+      v.exteriorGroup.add(hood);
+      const canopy = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.35, 0.72, 4).rotateY(Math.PI / 4), cyanVisor);
+      canopy.scale.set(1.12, 1.0, 1.65);
+      canopy.position.set(0, 1.56, 0.15);
       v.exteriorGroup.add(canopy);
-      const stripL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 4.2), neonGreen);
-      stripL.position.set(-1.22, 0.95, 0);
-      v.exteriorGroup.add(stripL);
-      const stripR = stripL.clone();
-      stripR.position.x = 1.22;
-      v.exteriorGroup.add(stripR);
-      const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.16, 10), gunmetal);
-      dish.position.set(0, 1.92, -1.1);
-      v.exteriorGroup.add(dish);
+      const lightbar = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.14, 0.16), toxicGlow);
+      lightbar.position.set(0, 0.95, 2.82);
+      v.exteriorGroup.add(lightbar);
+      // 6 Rugged Off-Road Tires with glowing neon-green wheel hubs
+      const tireGeo = new THREE.CylinderGeometry(0.52, 0.52, 0.42, 14).rotateZ(Math.PI / 2);
+      const hubGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.45, 8).rotateZ(Math.PI / 2);
+      for (const sx of [-1.28, 1.28]) {
+        for (const sz of [-1.55, 0.0, 1.55]) {
+          const tire = new THREE.Mesh(tireGeo, obsidian);
+          tire.position.set(sx, 0.52, sz);
+          v.exteriorGroup.add(tire);
+          const hub = new THREE.Mesh(hubGeo, neonGreen);
+          hub.position.set(sx, 0.52, sz);
+          v.exteriorGroup.add(hub);
+        }
+      }
+      // Roof Twin-Plasma Turret + Rear Thruster Exhausts
+      const tur = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.48, 0.32, 8), gunmetal);
+      tur.position.set(0, 2.02, -0.75);
+      v.exteriorGroup.add(tur);
+      for (const tx of [-0.16, 0.16]) {
+        const brl = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.5, 8).rotateX(Math.PI / 2), neonGreen);
+        brl.position.set(tx, 2.06, 0.05);
+        v.exteriorGroup.add(brl);
+      }
+      for (const ex of [-0.65, 0.65]) {
+        const exh = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.45, 10).rotateX(Math.PI / 2), cyanVisor);
+        exh.position.set(ex, 0.85, -2.3);
+        v.exteriorGroup.add(exh);
+      }
       v.setScale(Math.max(0.38, Math.min(1.12, pScale * 2.35)));
     }
     return v;

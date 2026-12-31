@@ -120,10 +120,10 @@
           dom.respawnScreen.classList.remove("hidden");
           setTimeout(() => {
             if (dom.respawnScreen) dom.respawnScreen.classList.add("hidden");
-            fastTravelToLonLat(safe.lon, safe.lat, safe.name, safe.snapToPad !== false);
+            fastTravelToLonLat(safe.lon, safe.lat, safe.name, safe.snapToPad !== false, null, true);
           }, 1000);
         } else {
-          fastTravelToLonLat(safe.lon, safe.lat, safe.name, safe.snapToPad !== false);
+          fastTravelToLonLat(safe.lon, safe.lat, safe.name, safe.snapToPad !== false, null, true);
         }
       };
     }
@@ -301,8 +301,8 @@
       if (view3d.setPauseReason) view3d.setPauseReason("fullmap", false);
     }
 
-    function fastTravelToLonLat(lon, lat, labelName, snapToNearestPad = true, iconKey = null) {
-      if (DS.bossManager && DS.bossManager.isEngaged && DS.bossManager.isEngaged()) {
+    function fastTravelToLonLat(lon, lat, labelName, snapToNearestPad = true, iconKey = null, bypassBossLock = false) {
+      if (!bypassBossLock && DS.bossManager && DS.bossManager.isEngaged && DS.bossManager.isEngaged()) {
         if (dom.fullmapHover) dom.fullmapHover.textContent = "💀 FAST TRAVEL BLOCKED DURING BOSS FIGHT — Defeat the Boss or click 🏳️ Retreat!";
         if (showToast) showToast("💀 Fast Travel is disabled during an active Boss Fight! Click 🏳️ Retreat (-10,000 🪙) to leave.", 4000);
         return;

@@ -538,13 +538,6 @@
   dom.btnHomePlay.addEventListener("click", enterPlayRealWorldMode);
   dom.btnHomeExport.addEventListener("click", enterExportStudioMode);
   dom.btnBackHome.addEventListener("click", returnToHomeScreen);
-  const btnHomeResetWorld = document.getElementById("btn-home-reset-world");
-  if (btnHomeResetWorld) {
-    btnHomeResetWorld.addEventListener("click", () => {
-      if (DS.worldPersistence) DS.worldPersistence.resetWorld(view3d);
-      showToast("🌍 World restored! All wastelands, airports, cities & landmarks are back intact.", 4000);
-    });
-  }
   function handleResetAllProgress() {
     if (!window.confirm("Are you sure you want to reset ALL progress?\n\nThis will permanently wipe your coins, inventory, armor, custom country, and world destruction.")) {
       return;

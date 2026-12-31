@@ -14,51 +14,64 @@
 
   const DS = (global.DiamondSquare = global.DiamondSquare || {});
 
-  class PlayerLaserTank3D {
-    constructor(scene, id, hubKey) {
-      const THREE = global.THREE;
-      this.scene = scene;
-      this.id = id;
-      this.hubKey = hubKey;
-      this.type = "tank";
-      this.kind = "laser_tank";
-      this.label = "Omega Laser Tank";
-      this.isMilitary = true;
-      this.hasWeapons = true;
-      this.weaponDamage = 6;
-      this.maxMph = 300;
-      this.maxSpeed = 62;
-      this.maxArmorHp = 35;
-      this.armorHp = 35;
-      this.scale = 1.0;
-      this.yaw = 0;
-      this.speed = 0;
-      this.velY = 0;
-      this.onGround = true;
-      this.speedFrozen = false;
-      this.movedByPlayer = true;
+  function createPlayerLaserTank(scene, id, hubKey) {
+    const THREE = global.THREE;
+    const v = new DS.ArmoredTank3D(scene, id, hubKey, true);
+    v.kind = "laser_tank";
+    v.configKind = "laser_tank";
+    v.label = "Omega Laser Tank";
+    v.isMilitary = true;
+    v.hasWeapons = true;
+    v.weaponDamage = 6;
+    v.weaponDamageMult = 6;
+    v.weaponColor = 0xff1e42;
+    v.maxMph = 300;
+    v.maxSpeed = 62;
+    v.maxArmorHp = 35;
+    v.armorHp = 35;
 
-      this.root = new THREE.Group();
-      const bodyMat = new THREE.MeshLambertMaterial({ color: 0x111827 });
-      const crimsonMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
-      const hull = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.05, 5.2), bodyMat);
-      hull.position.y = 0.72;
-      this.root.add(hull);
-      const turret = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.82, 2.5), bodyMat);
-      turret.position.set(0, 1.55, -0.2);
-      this.root.add(turret);
-      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 3.8, 10), crimsonMat);
-      barrel.rotation.x = Math.PI / 2;
-      barrel.position.set(0, 1.62, 2.1);
-      this.root.add(barrel);
-      const core = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), crimsonMat);
-      core.position.set(0, 2.05, -0.2);
-      this.root.add(core);
-      this.scene.add(this.root);
+    if (v.exteriorGroup && v.exteriorGroup.clear) v.exteriorGroup.clear();
+    const targetGroup = v.exteriorGroup || v.root;
+    const armorMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.78, roughness: 0.30 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.65, roughness: 0.45 });
+    const accentMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.82, roughness: 0.25 });
+    const crimsonMat = new THREE.MeshBasicMaterial({ color: 0xff1e42 });
+
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.92, 4.8), armorMat);
+    hull.position.y = 0.72;
+    targetGroup.add(hull);
+    const glacis = new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.62, 1.35), accentMat);
+    glacis.position.set(0, 0.68, 2.55);
+    glacis.rotation.x = 0.55;
+    targetGroup.add(glacis);
+    const wheelGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.42, 12);
+    wheelGeo.rotateZ(Math.PI / 2);
+    for (const sx of [-1.42, 1.42]) {
+      const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.55, 5.1), darkMat);
+      skirt.position.set(sx, 0.78, 0);
+      targetGroup.add(skirt);
+      for (let wi = -2; wi <= 2; wi++) {
+        const w = new THREE.Mesh(wheelGeo, darkMat);
+        w.position.set(sx, 0.38, wi * 0.95);
+        targetGroup.add(w);
+      }
     }
-    setScale(s) { this.scale = s; this.root.scale.setScalar(s); }
-    setFirstPersonView() {}
-    dispose() { this.scene.remove(this.root); }
+    const turret = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.45, 0.82, 6), accentMat);
+    turret.position.set(0, 1.52, -0.2);
+    targetGroup.add(turret);
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 3.8, 12), darkMat);
+    barrel.rotation.x = Math.PI / 2;
+    barrel.position.set(0, 1.58, 2.15);
+    targetGroup.add(barrel);
+    for (let ci = 0; ci < 4; ci++) {
+      const coil = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.045, 8, 14), crimsonMat);
+      coil.position.set(0, 1.58, 1.1 + ci * 0.82);
+      targetGroup.add(coil);
+    }
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 1), crimsonMat);
+    core.position.set(0, 2.08, -0.2);
+    targetGroup.add(core);
+    return v;
   }
 
   class BossManager {
@@ -77,7 +90,7 @@
       this._allyTick = 0;
       this._minionSpawnTimer = 3.0;
       this._beamGeo = new THREE.CylinderGeometry(0.9, 1.5, 240, 12, 1, true);
-      this._laserGeo = new THREE.CylinderGeometry(0.32, 0.32, 1, 8);
+      this._laserGeo = new THREE.CylinderGeometry(1.0, 1.0, 1.0, 20);
       this._laserGeo.rotateX(Math.PI / 2);
       this._laserGeo.translate(0, 0, 0.5);
       this._shellGeo = new THREE.SphereGeometry(0.55, 8, 6);
@@ -90,49 +103,98 @@
     _buildBossMesh() {
       const THREE = global.THREE;
       const g = new THREE.Group();
-      const darkMat = new THREE.MeshLambertMaterial({ color: 0x090d16 });
-      const plateMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+      const hullMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.78, roughness: 0.30 });
+      const plateMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.84, roughness: 0.24 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.65, roughness: 0.45 });
       const redGlow = new THREE.MeshBasicMaterial({ color: 0xff1e42, fog: false });
+      const coreWhite = new THREE.MeshBasicMaterial({ color: 0xffe4e6, fog: false });
 
-      // Colossal 3.5x Dreadnought Tank Hull & Tracks
-      const hull = new THREE.Mesh(new THREE.BoxGeometry(7.8, 2.8, 12.6), darkMat);
-      hull.position.y = 1.8;
+      // 1. Sculpted Sloped Dreadnought Hull + Front Beveled Glacis + Rear Engine Deck
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(7.6, 2.5, 11.4), hullMat);
+      hull.position.y = 1.9;
       g.add(hull);
-      for (const sx of [-4.4, 4.4]) {
-        const tread = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.0, 13.4), plateMat);
-        tread.position.set(sx, 1.1, 0);
-        g.add(tread);
+      const glacis = new THREE.Mesh(new THREE.BoxGeometry(7.4, 1.8, 3.4), plateMat);
+      glacis.position.set(0, 1.75, 6.2);
+      glacis.rotation.x = 0.52;
+      g.add(glacis);
+      const rearDeck = new THREE.Mesh(new THREE.BoxGeometry(6.4, 1.4, 2.6), darkMat);
+      rearDeck.position.set(0, 2.6, -5.6);
+      g.add(rearDeck);
+      // Glowing crimson cooling vents on hull sides
+      for (const sx of [-3.85, 3.85]) {
+        for (let vi = -1; vi <= 1; vi++) {
+          const vent = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.55, 2.2), redGlow);
+          vent.position.set(sx, 2.2, vi * 3.1);
+          g.add(vent);
+        }
       }
 
-      // Rotating Laser Turret + Crimson Reactor Core
-      const turret = new THREE.Group();
-      turret.position.set(0, 3.8, -0.4);
-      turret.add(new THREE.Mesh(new THREE.BoxGeometry(5.2, 2.2, 6.4), plateMat));
-      const core = new THREE.Mesh(new THREE.SphereGeometry(1.35, 14, 10), redGlow);
-      core.position.set(0, 1.4, -0.5);
-      turret.add(core);
-      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.72, 9.5, 12), darkMat);
-      barrel.rotation.x = Math.PI / 2;
-      barrel.position.set(0, 0.2, 6.0);
-      turret.add(barrel);
-      const emitter = new THREE.Mesh(new THREE.SphereGeometry(0.75, 10, 8), redGlow);
-      emitter.position.set(0, 0.2, 10.8);
-      turret.add(emitter);
+      // 2. Armored Track Housings + 12 Heavy Caterpillar Road Wheels (6 per side)
+      const wheelGeo = new THREE.CylinderGeometry(0.95, 0.95, 1.25, 14);
+      wheelGeo.rotateZ(Math.PI / 2);
+      for (const sx of [-4.45, 4.45]) {
+        const skirt = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.45, 13.6), plateMat);
+        skirt.position.set(sx, 2.05, 0);
+        g.add(skirt);
+        for (let wi = 0; wi < 6; wi++) {
+          const w = new THREE.Mesh(wheelGeo, darkMat);
+          w.position.set(sx, 0.98, -5.2 + wi * 2.08);
+          g.add(w);
+          const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 1.32, 8).rotateZ(Math.PI / 2), redGlow);
+          hub.position.set(sx, 0.98, -5.2 + wi * 2.08);
+          g.add(hub);
+        }
+      }
 
-      // Massive Ground-Skimming Crimson Laser Beam (radius reaches from emitter all the way down to the ground!)
-      const laserBeam = new THREE.Group();
-      laserBeam.position.set(0, 0.2, 10.8);
-      const outerBeam = new THREE.Mesh(
+      // 3. Angular Hexagonal Stealth Turret + Dual Side Missile Pods + Containment Core + Coiled Rail-Laser Cannon
+      const turret = new THREE.Group();
+      turret.position.set(0, 3.85, -0.4);
+      const tBase = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 4.2, 2.1, 6), plateMat);
+      turret.add(tBase);
+      for (const sx of [-3.6, 3.6]) {
+        const pod = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.5, 3.2), darkMat);
+        pod.position.set(sx, 0.2, -0.3);
+        turret.add(pod);
+        const podFace = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 0.15), redGlow);
+        podFace.position.set(sx, 0.2, 1.32);
+        turret.add(podFace);
+      }
+      // Glowing Reactor Core with Twin Containment Rings
+      const core = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 1), coreWhite);
+      core.position.set(0, 1.7, -0.6);
+      turret.add(core);
+      for (let ri = 0; ri < 2; ri++) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(1.65, 0.14, 8, 20), redGlow);
+        ring.position.set(0, 1.7, -0.6);
+        ring.rotation.x = ri === 0 ? Math.PI * 0.35 : -Math.PI * 0.35;
+        ring.rotation.y = ri * 1.1;
+        turret.add(ring);
+      }
+      // Segmented Heavy Rail-Laser Cannon with 5 Accelerator Coils & Flared Emitter
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.68, 9.6, 14), darkMat);
+      barrel.rotation.x = Math.PI / 2;
+      barrel.position.set(0, 0.15, 6.0);
+      turret.add(barrel);
+      for (let ci = 0; ci < 5; ci++) {
+        const coil = new THREE.Mesh(new THREE.TorusGeometry(0.82 - ci * 0.04, 0.11, 8, 16), redGlow);
+        coil.position.set(0, 0.15, 2.6 + ci * 1.85);
+        turret.add(coil);
+      }
+      const emitter = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.58, 1.1, 14).rotateX(Math.PI / 2), plateMat);
+      emitter.position.set(0, 0.15, 10.6);
+      turret.add(emitter);
+      const emitterGlow = new THREE.Mesh(new THREE.SphereGeometry(0.68, 12, 10), coreWhite);
+      emitterGlow.position.set(0, 0.15, 11.1);
+      turret.add(emitterGlow);
+
+      // Solid Crimson Laser Cylinder centered at the cannon emitter, with radius = exact cannon height above ground!
+      const cannonH = turret.position.y + barrel.position.y;
+      const laserBeam = new THREE.Mesh(
         this._laserGeo,
-        new THREE.MeshBasicMaterial({ color: 0xff1e42, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, fog: false })
+        new THREE.MeshBasicMaterial({ color: 0xff1e42, fog: false })
       );
-      const coreBeam = new THREE.Mesh(
-        this._laserGeo,
-        new THREE.MeshBasicMaterial({ color: 0xffe4e6, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, fog: false })
-      );
-      coreBeam.scale.set(0.45, 0.45, 1.0);
-      laserBeam.add(outerBeam);
-      laserBeam.add(coreBeam);
+      laserBeam.position.set(0, barrel.position.y, 11.1);
+      laserBeam.userData.cannonH = cannonH;
       laserBeam.visible = false;
       turret.add(laserBeam);
       g.add(turret);
@@ -151,12 +213,32 @@
     _buildMiniRoverMesh() {
       const THREE = global.THREE;
       const g = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.85, 3.8), new THREE.MeshLambertMaterial({ color: 0x111827 }));
-      body.position.y = 0.65;
-      g.add(body);
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.2, 3.2), new THREE.MeshBasicMaterial({ color: 0xff1e42 }));
-      stripe.position.y = 1.05;
-      g.add(stripe);
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.80, roughness: 0.28 });
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0x090d16, metalness: 0.9, roughness: 0.12 });
+      const tireMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85 });
+      const redGlow = new THREE.MeshBasicMaterial({ color: 0xff1e42 });
+
+      const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.65, 3.8), bodyMat);
+      chassis.position.y = 0.65;
+      g.add(chassis);
+      const cabin = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 1.25, 0.68, 4).rotateY(Math.PI / 4), glassMat);
+      cabin.scale.set(1.15, 1.0, 1.55);
+      cabin.position.set(0, 1.25, -0.15);
+      g.add(cabin);
+      const lightbar = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.14, 0.16), redGlow);
+      lightbar.position.set(0, 0.82, 1.92);
+      g.add(lightbar);
+      const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.36, 12).rotateZ(Math.PI / 2);
+      for (const sx of [-1.12, 1.12]) {
+        for (const sz of [-1.25, 1.25]) {
+          const w = new THREE.Mesh(wheelGeo, tireMat);
+          w.position.set(sx, 0.42, sz);
+          g.add(w);
+          const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.38, 8).rotateZ(Math.PI / 2), redGlow);
+          rim.position.set(sx, 0.42, sz);
+          g.add(rim);
+        }
+      }
       return g;
     }
 
@@ -281,6 +363,81 @@
       return false;
     }
 
+    _carveLaserDestruction(b, fx, fz, r, view3d) {
+      if (!view3d) return;
+      const pts = [16, 30, 44, 58];
+      for (const dist of pts) {
+        const bx = b.wx + fx * dist;
+        const bz = b.wz + fz * dist;
+        // 1. Blow up Cities & Landmarks/Monuments in the laser's path
+        if (view3d.cities && view3d.cities.damageBuildingsInBlast) view3d.cities.damageBuildingsInBlast(bx, bz, r + 4, view3d);
+        if (view3d.landmarks && view3d.landmarks.damageLandmarksInBlast) view3d.landmarks.damageLandmarksInBlast(bx, bz, r + 4, view3d);
+        // 2. Blow up Airports, Helipads, Parking Lots & Seaports in the laser's path
+        if (view3d.airports) {
+          for (const [k, ap] of [...view3d.airports.airports.entries()]) {
+            if (Math.hypot(ap.x - bx, ap.z - bz) < (ap.radius || 22) + r) view3d.airports.destroyHubPermanently("airport", k);
+          }
+          for (const [k, hp] of [...view3d.airports.helipads.entries()]) {
+            if (Math.hypot(hp.x - bx, hp.z - bz) < (hp.radius || 10) + r) view3d.airports.destroyHubPermanently("helipad", k);
+          }
+          for (const [k, lot] of [...view3d.airports.parkingLots.entries()]) {
+            if (Math.hypot(lot.x - bx, lot.z - bz) < (lot.radius || 12) + r) view3d.airports.destroyHubPermanently("parking", k);
+          }
+        }
+        if (view3d.seaports && view3d.seaports.seaports) {
+          for (const [k, sp] of [...view3d.seaports.seaports.entries()]) {
+            if (Math.hypot(sp.x - bx, sp.z - bz) < (sp.radius || 16) + r) view3d.seaports.destroySeaportPermanently(k, view3d);
+          }
+        }
+        // 3. Carve / collapse Mountains, Hills & Volcanoes along the beam!
+        if (view3d.chunkMap && view3d._tileSpan) {
+          const span = view3d._tileSpan;
+          const carveR = r + 3.2;
+          for (const chunk of view3d.chunkMap.values()) {
+            const cx = chunk.tx * span, cz = chunk.tz * span;
+            if (Math.abs(cx - bx) > span * 0.75 || Math.abs(cz - bz) > span * 0.75) continue;
+            const geo = chunk.mesh && chunk.mesh.geometry;
+            const posAttr = geo && geo.attributes && geo.attributes.position;
+            const colAttr = geo && geo.attributes && geo.attributes.color;
+            if (!posAttr) continue;
+            let changed = false;
+            for (let i = 0; i < posAttr.count; i++) {
+              const wx = cx + posAttr.getX(i), wz = cz + posAttr.getZ(i);
+              const d = Math.hypot(wx - bx, wz - bz);
+              if (d > carveR) continue;
+              const f = 1 - d / carveR;
+              const drop = f * f * 1.15;
+              const cy = posAttr.getY(i);
+              if (cy > 1.8) {
+                posAttr.setY(i, Math.max(1.75, cy - drop));
+                if (colAttr) colAttr.setXYZ(i, 0.14, 0.11, 0.10);
+                changed = true;
+              }
+            }
+            if (changed) {
+              // Structural support-collapse pass: if side supports of a hill/mountain/volcano were blasted out,
+              // unsupported tall peaks next to the hole collapse downward naturally!
+              for (let pass = 0; pass < 2; pass++) {
+                for (let i = 0; i < posAttr.count; i++) {
+                  const wx = cx + posAttr.getX(i), wz = cz + posAttr.getZ(i);
+                  const d = Math.hypot(wx - bx, wz - bz);
+                  if (d <= carveR || d > carveR * 1.85) continue;
+                  const cy = posAttr.getY(i);
+                  if (cy > 2.4) {
+                    const collapseFrac = (1 - (d - carveR) / (carveR * 0.85));
+                    posAttr.setY(i, Math.max(1.85, cy - collapseFrac * 0.95));
+                  }
+                }
+              }
+              posAttr.needsUpdate = true;
+              if (colAttr) colAttr.needsUpdate = true;
+              if (geo.computeVertexNormals) geo.computeVertexNormals();
+            }
+          }
+        }
+      }
+    }
+
     update(dt, focus, view3d) {
       this._time += dt;
       if (!focus || !view3d) return;
@@ -365,45 +522,58 @@
       }
       b.mesh.position.set(b.wx, b.wy, b.wz);
       b.mesh.rotation.y = b.yaw;
-      if (b.turret) b.turret.rotation.y = targetYaw - b.yaw;
+      if (b.turret) b.turret.rotation.y = (b.laserState === "firing" ? b.fireYaw : targetYaw) - b.yaw;
 
-      // 2. Massive Ground-Skimming Crimson Laser Beam (radius = full emitter-to-ground height = 3.8 units!)
+      // Solid hull collision: prevent driving underneath or inside the colossal Boss tank!
+      if (d < 10.5 && focus) {
+        const pushX = b.wx + (dx / d) * 10.8;
+        const pushZ = b.wz + (dz / d) * 10.8;
+        focus.x = pushX;
+        focus.z = pushZ;
+      }
+
+      // 2. Solid Ground-Reaching Crimson Laser Cylinder (locks aim when firing so you can dodge sideways!)
       b.laserTimer -= dt;
       if (b.laserState === "idle" && b.laserTimer <= 0 && d <= 65) {
         b.laserState = "charging";
         b.laserTimer = 1.4;
-        if (b.laserBeam) { b.laserBeam.visible = true; b.laserBeam.scale.set(0.6, 0.6, Math.min(68, d + 4)); }
+        if (b.laserBeam) { b.laserBeam.visible = true; b.laserBeam.scale.set(0.28, 0.28, Math.min(68, d + 4)); }
         if (view3d.warZones && view3d.warZones.onWarAlert) {
           view3d.warZones.onWarAlert({ type: "start", text: "🔴 MASSIVE OMEGA LASER CHARGING! Dodge sideways or get out of range!" });
         }
       } else if (b.laserState === "charging") {
-        if (b.laserBeam) b.laserBeam.scale.set(1.2, 1.2, Math.min(68, d + 4));
+        if (b.laserBeam) b.laserBeam.scale.set(0.45, 0.45, Math.min(68, d + 4));
         if (b.laserTimer <= 0) {
           b.laserState = "firing";
           b.laserTimer = 2.0;
           b.laserHitTick = 0;
-          // Scale beam radius to ~3.85 units (12x base 0.32 radius) so the giant laser reaches all the way down to the ground!
-          if (b.laserBeam) b.laserBeam.scale.set(12.0, 12.0, Math.min(68, d + 6));
+          b.fireYaw = targetYaw;
+          const r = (b.laserBeam && b.laserBeam.userData.cannonH) || 4.0;
+          if (b.laserBeam) b.laserBeam.scale.set(r, r, 68);
         }
       } else if (b.laserState === "firing") {
-        if (b.laserBeam) {
-          const pulse = 11.5 + 1.2 * Math.sin(this._time * 22);
-          b.laserBeam.scale.set(pulse, pulse, Math.min(68, d + 6));
-        }
+        const r = (b.laserBeam && b.laserBeam.userData.cannonH) || 4.0;
+        if (b.laserBeam) b.laserBeam.scale.set(r, r, 68);
+        // Exact cylinder collision check: ONLY damage if player is actually IN FRONT & INSIDE the laser beam!
+        const fx = Math.sin(b.fireYaw), fz = Math.cos(b.fireYaw);
+        const along = dx * fx + dz * fz;
+        const perp = Math.abs(dx * fz - dz * fx);
+        const inLaserBeam = along > 2.0 && along <= 68.0 && perp <= r + 1.4;
         b.laserHitTick -= dt;
-        if (b.laserHitTick <= 0 && d <= 65) {
-          b.laserHitTick = 0.55;
-          const ac = view3d._activeAircraft;
-          if (ac && ac.armorHp > 3) {
-            ac.armorHp -= 3;
-            if (view3d.warZones && view3d.warZones.onWarAlert) {
-              view3d.warZones.onWarAlert({ type: "hit", text: `🔴 OMEGA LASER HIT! ${ac.label} (${ac.armorHp}/${ac.maxArmorHp} HP)` });
+        if (b.laserHitTick <= 0) {
+          b.laserHitTick = 0.40;
+          this._carveLaserDestruction(b, fx, fz, r, view3d);
+          if (inLaserBeam) {
+            const ac = view3d._activeAircraft;
+            if (ac && ac.armorHp > 12) {
+              ac.armorHp -= 12;
+              if (view3d.warZones && view3d.warZones.onWarAlert) {
+                view3d.warZones.onWarAlert({ type: "hit", text: `🔴 OMEGA LASER BLAST! -12 HP (${ac.armorHp}/${ac.maxArmorHp} HP)` });
+              }
+            } else if (view3d.warZones && view3d.warZones._triggerPlayerHit) {
+              if (ac) ac.armorHp = 0;
+              view3d.warZones._triggerPlayerHit(view3d, null);
             }
-          } else if (view3d.warZones && view3d.warZones._applyPlayerHit) {
-            view3d.warZones._applyPlayerHit(view3d);
-          }
-          if (view3d.cities && view3d.cities.damageBuildingsInBlast) {
-            view3d.cities.damageBuildingsInBlast(focus.x, focus.z, 14, view3d);
           }
         }
         if (b.laserTimer <= 0) {
@@ -462,7 +632,10 @@
           if (hitP) {
             const ac = view3d._activeAircraft;
             if (ac && ac.armorHp > 1) ac.armorHp -= 1;
-            else if (view3d.warZones && view3d.warZones._applyPlayerHit) view3d.warZones._applyPlayerHit(view3d);
+            else if (view3d.warZones && view3d.warZones._triggerPlayerHit) {
+              if (ac) ac.armorHp = 0;
+              view3d.warZones._triggerPlayerHit(view3d, null);
+            }
           }
         }
       }
@@ -532,6 +705,6 @@
     }
   }
 
-  DS.PlayerLaserTank3D = PlayerLaserTank3D;
+  DS.PlayerLaserTank3D = createPlayerLaserTank;
   DS.BossManager = BossManager;
 })(window);

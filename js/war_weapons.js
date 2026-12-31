@@ -109,22 +109,37 @@
       const ndx = dx / dLen, ndy = dy / dLen, ndz = dz / dLen;
 
       const ac = view3d && view3d._activeAircraft;
+      const isLaserTank = Boolean(ac && ac.kind === "laser_tank");
       const shotCol = (ac && ac.weaponColor) || (vehType === "tank" ? 0xfacc15 : 0x38bdf8);
       const dmgMult = (ac && ac.weaponDamageMult) || 1;
-      const shot = new THREE.Mesh(
-        this._missileGeo,
-        new THREE.MeshBasicMaterial({ color: shotCol })
-      );
       const carrierSpd = ac ? Math.max(0, ac.speed || 0) : 0;
       const noseOffset = ac ? Math.max(2.0, 2.8 * (ac.scale || 1)) : 1.5;
       const sx0 = px + ndx * noseOffset;
       const sy0 = py + ndy * noseOffset;
       const sz0 = pz + ndz * noseOffset;
-      shot.position.set(sx0, sy0, sz0);
-      const spd = 125.0 + carrierSpd * 1.35;
-      shot.lookAt(sx0 + ndx * 40, sy0 + ndy * 40, sz0 + ndz * 40);
-      this.group.add(shot);
-      this.tracers.push({ mesh: shot, vx: ndx * spd, vy: ndy * spd, vz: ndz * spd, life: 0.75 });
+      if (isLaserTank) {
+        // Full-length solid Crimson Laser Cylinder firing straight out of the Omega Laser Tank cannon!
+        const beamLen = 72;
+        const beamR = Math.max(0.55, 1.45 * (ac.scale || 1));
+        const beamGeo = new THREE.CylinderGeometry(beamR, beamR, beamLen, 16);
+        beamGeo.rotateX(Math.PI / 2);
+        beamGeo.translate(0, 0, beamLen * 0.5);
+        const beamMesh = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: 0xff1e42, fog: false }));
+        beamMesh.position.set(sx0, sy0, sz0);
+        beamMesh.lookAt(sx0 + ndx * 40, sy0 + ndy * 40, sz0 + ndz * 40);
+        this.group.add(beamMesh);
+        this.tracers.push({ mesh: beamMesh, vx: 0, vy: 0, vz: 0, life: 0.36 });
+      } else {
+        const shot = new THREE.Mesh(
+          this._missileGeo,
+          new THREE.MeshBasicMaterial({ color: shotCol })
+        );
+        shot.position.set(sx0, sy0, sz0);
+        const spd = 125.0 + carrierSpd * 1.35;
+        shot.lookAt(sx0 + ndx * 40, sy0 + ndy * 40, sz0 + ndz * 40);
+        this.group.add(shot);
+        this.tracers.push({ mesh: shot, vx: ndx * spd, vy: ndy * spd, vz: ndz * spd, life: 0.75 });
+      }
 
       if (!view3d) return;
 

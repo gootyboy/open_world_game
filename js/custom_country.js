@@ -11,8 +11,8 @@
   "use strict";
 
   const DS = (global.DiamondSquare = global.DiamondSquare || {});
-  const COUNTRY_STORAGE_KEY = "open_world_game_country_v5";
-  try { global.localStorage.removeItem("open_world_game_country_v4"); } catch (_e) {}
+  const COUNTRY_STORAGE_KEY = "open_world_game_country_v6";
+  try { global.localStorage.removeItem("open_world_game_country_v5"); } catch (_e) {}
 
   const PLACE_COSTS = {
     city: { label: "City", icon: "🏙️", price: 2500 },

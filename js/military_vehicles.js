@@ -446,7 +446,7 @@
         v.maxArmorHp = cfgHp;
         v.setScale(Math.max(0.40, Math.min(1.15, pScale * 2.5)));
       } else if (kind === "laser_tank" && DS.PlayerLaserTank3D) {
-        v = new DS.PlayerLaserTank3D(this.scene, view3d.airports._nextId++, null);
+        v = DS.PlayerLaserTank3D(this.scene, view3d.airports._nextId++, null);
         v.setScale(Math.max(0.42, Math.min(1.15, pScale * 2.5)));
       } else if (kind === "fighter" || kind === "hyper_fighter") {
         v = new FighterJet3D(this.scene, view3d.airports._nextId++, null, isHyper);
@@ -609,10 +609,9 @@
     }
   }
 
-  const INV_STORAGE_KEY = "open_world_game_inventory_v23";
+  const INV_STORAGE_KEY = "open_world_game_inventory_v24";
   try {
-    global.localStorage.removeItem("open_world_game_inventory_v22");
-    global.localStorage.removeItem("open_world_game_grant_rover_v1");
+    global.localStorage.removeItem("open_world_game_inventory_v23");
   } catch (_e) {}
 
   class VehicleInventory {
@@ -675,8 +674,8 @@
   }
 
   DS.inventory = new VehicleInventory();
-  const EQUIPPED_ARMOR_KEY = "open_world_game_equipped_armor_v17";
-  try { global.localStorage.removeItem("open_world_game_equipped_armor_v16"); } catch (_e) {}
+  const EQUIPPED_ARMOR_KEY = "open_world_game_equipped_armor_v18";
+  try { global.localStorage.removeItem("open_world_game_equipped_armor_v17"); } catch (_e) {}
   let _equippedArmor = null;
   try { _equippedArmor = global.localStorage.getItem(EQUIPPED_ARMOR_KEY) || null; } catch (_e) {}
 
@@ -714,8 +713,8 @@
   };
 
   // Permanent single-use Uranium / Plutonium Vehicle Enhancements (max 1 enhance per vehicle!)
-  const ENHANCE_STORAGE_KEY = "open_world_game_enhancements_v2";
-  try { global.localStorage.removeItem("open_world_game_enhancements_v1"); } catch (_e) {}
+  const ENHANCE_STORAGE_KEY = "open_world_game_enhancements_v3";
+  try { global.localStorage.removeItem("open_world_game_enhancements_v2"); } catch (_e) {}
   let _vehicleEnhancements = {};
   try {
     const rawEnh = global.localStorage.getItem(ENHANCE_STORAGE_KEY);

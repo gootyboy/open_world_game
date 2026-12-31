@@ -11,8 +11,8 @@
   "use strict";
 
   const DS = (global.DiamondSquare = global.DiamondSquare || {});
-  const WORLD_STORAGE_KEY = "open_world_game_world_v18";
-  try { global.localStorage.removeItem("open_world_game_world_v17"); } catch (_e) {}
+  const WORLD_STORAGE_KEY = "open_world_game_world_v19";
+  try { global.localStorage.removeItem("open_world_game_world_v18"); } catch (_e) {}
 
   class WorldPersistence {
     constructor() {
