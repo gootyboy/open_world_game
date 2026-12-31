@@ -960,17 +960,13 @@
     }
   }
 
-  // One-time testing grant (+100,000 coins + 2 Plutonium Cores) — strip after boss testing
+  // One-time testing grant (+50,000 coins) — strip after boss testing
   try {
-    const GRANT_KEY = "open_world_game_test_grant_kraken_v1";
+    const GRANT_KEY = "open_world_game_test_grant_kraken_v2";
     if (global.localStorage && !global.localStorage.getItem(GRANT_KEY)) {
       global.localStorage.setItem(GRANT_KEY, "1");
       setTimeout(() => {
-        if (DS.coins && DS.coins.add) DS.coins.add(100000, "One-time Kraken test grant (+100,000 🪙)");
-        if (DS.inventory && DS.inventory.add) {
-          DS.inventory.add("plutonium_core", "🔵 Plutonium Core (Enhance Vehicle or Sell 30,000 🪙)");
-          DS.inventory.add("plutonium_core", "🔵 Plutonium Core (Enhance Vehicle or Sell 30,000 🪙)");
-        }
+        if (DS.coins && DS.coins.add) DS.coins.add(50000, "One-time Kraken test grant (+50,000 🪙)");
       }, 600);
     }
   } catch (_) {}
