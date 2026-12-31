@@ -669,7 +669,8 @@
         this.wastelandDrops.update(dt, focus, view3d);
       }
       if (this.wastelandHazards && focus) {
-        this.wastelandHazards.update(dt, focus, view3d, inRad);
+        const krakenActive = Boolean(DS.bossManager && DS.bossManager.kraken && DS.bossManager.kraken.boss);
+        this.wastelandHazards.update(dt, focus, view3d, inRad && !krakenActive);
       }
       if (DS.countryBattle && DS.countryBattle.active && focus) {
         DS.countryBattle.update(dt, focus, view3d);
