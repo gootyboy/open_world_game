@@ -187,7 +187,7 @@
       btn.addEventListener("click", () => {
         if (isCore) {
           if (activeVeh && DS.enhanceVehicle) {
-            const vKind = activeVeh.kind || activeVeh.type;
+            const vKind = activeVeh.configKind || activeVeh.kind || activeVeh.type;
             const res = DS.enhanceVehicle(vKind, entry.kind, activeVeh, view3d);
             if (!res.ok) showToast(res.reason, 3500);
             else renderInventoryUI();
