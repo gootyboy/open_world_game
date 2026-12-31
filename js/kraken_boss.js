@@ -179,6 +179,7 @@
       this.boss = null;
       this.mines = [];
       this.projectiles = [];
+      this.ripples = [];
       this.inkTimer = 0;
       this._time = 0;
       this._radTick = 0;
@@ -369,7 +370,7 @@
         }
         return { ok: false, reason: "Must be in the ocean to drop Kraken Bait!" };
       }
-      if (DS.inventory && DS.inventory.consume) DS.inventory.consume("kraken_bait");
+      if (DS.inventory && DS.inventory.removeOne) DS.inventory.removeOne("kraken_bait");
       const rw = DS.REAL_WORLD_BIOME;
       const tileSpan = view3d._tileSpan || 64;
       let lon = 0, lat = 0;
@@ -407,8 +408,10 @@
       if (this.boss && this.boss.mesh) this.group.remove(this.boss.mesh);
       for (const m of this.mines) this.group.remove(m.mesh);
       for (const p of this.projectiles) this.group.remove(p.mesh);
+      for (const r of this.ripples) this.group.remove(r.mesh);
       this.mines = [];
       this.projectiles = [];
+      this.ripples = [];
       this.boss = null;
       this.inkTimer = 0;
       this._setInkOverlay(0);
@@ -423,6 +426,18 @@
       }
       this.clearBoss();
       return true;
+    }
+
+    _spawnRipples(x, y, z, colorHex = 0x39ff14, count = 3, maxScale = 38) {
+      const THREE = global.THREE;
+      for (let i = 0; i < count; i++) {
+        const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.85, fog: false });
+        const mesh = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.22, 8, 32), mat);
+        mesh.rotation.x = Math.PI / 2;
+        mesh.position.set(x, y + 0.55 + i * 0.12, z);
+        this.group.add(mesh);
+        this.ripples.push({ mesh, age: -i * 0.18, maxAge: 1.55, maxScale });
+      }
     }
 
     _spawnMines(b) {
@@ -547,17 +562,51 @@
         b.mesh.position.set(b.wx, b.wy, b.wz);
         this.group.add(b.mesh);
         this._spawnMines(b);
+        this._spawnRipples(b.wx, b.wy, b.wz, 0x39ff14, 4, 48);
         b.spawned3D = true;
+      }
+      // Update expanding ocean shockwave ripples
+      for (let i = this.ripples.length - 1; i >= 0; i--) {
+        const r = this.ripples[i];
+        r.age += dt;
+        if (r.age < 0) { r.mesh.visible = false; continue; }
+        r.mesh.visible = true;
+        const t = r.age / r.maxAge;
+        if (t >= 1) { this.group.remove(r.mesh); this.ripples.splice(i, 1); continue; }
+        const sc = 3.0 + t * r.maxScale;
+        r.mesh.scale.set(sc, sc, 1.0 + (1 - t) * 2.5);
+        r.mesh.material.opacity = (1 - t) * 0.85;
       }
       if (!b.spawned3D || !b.engaged) return;
 
+      // Phase 2 Enrage (< 50% HP) -> faster attacks, fresh sea mines & dramatic eruption ripples!
+      if (!b.enraged && b.hp <= b.maxHp * 0.5) {
+        b.enraged = true;
+        this._spawnMines(b);
+        this._spawnRipples(b.wx, b.wy, b.wz, 0xff1e42, 4, 54);
+        if (view3d.warZones && view3d.warZones.onWarAlert) {
+          view3d.warZones.onWarAlert({ type: "hit", text: "🐙☢️ KRAKEN ENRAGED (<50% HP)! Faster Smashes, Double Ink & Fresh Minefield!" });
+        }
+      }
+      const pace = b.enraged ? 1.45 : 1.0;
+
+      // Dynamic ocean pursuit (slowly surges toward player while staying in water)
+      if (dist > 26 && dist < 220) {
+        const spd = (b.enraged ? 11.5 : 7.5) * dt;
+        const nx = b.wx + ((focus.x - b.wx) / (dist || 1)) * spd;
+        const nz = b.wz + ((focus.z - b.wz) / (dist || 1)) * spd;
+        if (!view3d.sampleFluidInfo || view3d.sampleFluidInfo(nx, nz).inFluid) {
+          b.wx = nx; b.wz = nz;
+        }
+      }
+
       // Animate Kraken bobbing, tentacles, and pulsing aura
-      b.mesh.position.set(b.wx, b.wy + Math.sin(this._time * 1.4) * 0.65, b.wz);
+      b.mesh.position.set(b.wx, b.wy + Math.sin(this._time * 1.8 * pace) * 0.9, b.wz);
       b.mesh.rotation.y = Math.atan2(focus.x - b.wx, focus.z - b.wz);
-      if (b.auraRing) b.auraRing.material.opacity = 0.16 + Math.sin(this._time * 3.2) * 0.08;
+      if (b.auraRing) b.auraRing.material.opacity = 0.16 + Math.sin(this._time * 3.5 * pace) * 0.09;
       for (let i = 0; i < b.tentacles.length; i++) {
         const t = b.tentacles[i];
-        const lift = b.smashState === "windup" && i < 2 ? -0.95 : (b.smashState === "slam" && i < 2 ? 0.55 : Math.sin(this._time * 2.2 + i) * 0.22);
+        const lift = b.smashState === "windup" && i < 2 ? -1.05 : (b.smashState === "slam" && i < 2 ? 0.65 : Math.sin(this._time * 2.6 * pace + i) * 0.28);
         t.pivot.rotation.x = lift;
       }
 
@@ -611,11 +660,11 @@
         }
       }
 
-      // 3. Tentacle Smash (1.6s windup -> massive 12 HP slam!)
-      b.smashTimer -= dt;
-      if (b.smashState === "idle" && b.smashTimer <= 0 && dist < 56) {
+      // 3. Tentacle Smash (1.4s windup -> massive 12 HP slam + LARGE ocean shockwave ripples!)
+      b.smashTimer -= dt * pace;
+      if (b.smashState === "idle" && b.smashTimer <= 0 && dist < 64) {
         b.smashState = "windup";
-        b.smashTimer = 1.6;
+        b.smashTimer = 1.45;
         b.smashTargetX = focus.x;
         b.smashTargetZ = focus.z;
         if (view3d.warZones && view3d.warZones.onWarAlert) {
@@ -624,13 +673,14 @@
       } else if (b.smashState === "windup" && b.smashTimer <= 0) {
         b.smashState = "slam";
         b.smashTimer = 0.5;
-        if (view3d.warZones) view3d.warZones._spawnExplosion(b.smashTargetX, b.wy + 1.0, b.smashTargetZ, 10, true, view3d, null);
-        if (Math.hypot(focus.x - b.smashTargetX, focus.z - b.smashTargetZ) < 11.5 && focus.y < b.wy + 9) {
+        this._spawnRipples(b.smashTargetX, b.wy, b.smashTargetZ, 0x39ff14, 3, 42);
+        if (view3d.warZones) view3d.warZones._spawnExplosion(b.smashTargetX, b.wy + 1.0, b.smashTargetZ, 12, true, view3d, null);
+        if (Math.hypot(focus.x - b.smashTargetX, focus.z - b.smashTargetZ) < 13.0 && focus.y < b.wy + 9) {
           this._damagePlayer(12, "🦑 MASSIVE TENTACLE SMASH!", view3d);
         }
       } else if (b.smashState === "slam" && b.smashTimer <= 0) {
         b.smashState = "idle";
-        b.smashTimer = 5.2;
+        b.smashTimer = 4.5;
       }
 
       // 4. Radioactive Ink Blast (covers screen for 4.5s) + Anti-Air Acid Spit

@@ -961,6 +961,7 @@
       if (mb) rows.push(`<div class="timer-pill timer-drop"><span>🏰 ${mb.name}</span><span class="timer-clock">${mb.hp}/${mb.maxHp} HP</span></div>`);
       if (eb) rows.push(`<div class="timer-pill timer-war"><span>🎯 ${eb.name}</span><span class="timer-clock">${eb.hp}/${eb.maxHp} HP</span></div>`);
     }
+    if (DS.bossManager && DS.bossManager.kraken && DS.bossManager.kraken.boss) { const kb = DS.bossManager.kraken.boss, kPct = Math.min(100, Math.round(((kb.superBar || 0) / 30) * 100)); rows.push(`<div class="timer-pill timer-war"><span>🐙 LV.2 ${kb.name}</span><span class="timer-clock">${kb.hp}/${kb.maxHp} HP</span></div><div class="timer-pill timer-surge" style="background:linear-gradient(90deg,rgba(57,255,20,0.4) ${kPct}%,rgba(15,23,42,0.85) ${kPct}%);"><span>🌀 Whirlpool Super</span><span class="timer-clock">${kb.superState === "active" ? "ACTIVE!" : `${kPct}%`}</span></div>`); }
     if (DS.bossManager && DS.bossManager.boss) {
       const b = DS.bossManager.boss, bClk = b.engaged ? `${b.hp}/${b.maxHp} HP` : `Leaves ${fmt(b.despawnMs - nowMs)}`;
       rows.push(`<div class="timer-pill timer-war"><span>💀 LV.1 ${b.name} (${b.regionName})</span><span class="timer-clock">${bClk}</span></div>`);
