@@ -22,7 +22,13 @@
     }
 
     getCatalog() {
-      return (DS.CONFIG && Array.isArray(DS.CONFIG.shop)) ? DS.CONFIG.shop : [];
+      const all = (DS.CONFIG && Array.isArray(DS.CONFIG.shop)) ? DS.CONFIG.shop : [];
+      return all.filter((it) => {
+        if (it.kind === "kraken_bait") {
+          return Boolean(DS.bossProgress && DS.bossProgress.isLv1Defeated() && !DS.bossProgress.isLv2Defeated());
+        }
+        return true;
+      });
     }
 
     isInWasteland() {
@@ -33,7 +39,7 @@
       const item = this.getCatalog().find((x) => x.kind === kind);
       if (!item || !DS.coins || !DS.inventory) return { ok: false, reason: "Item unavailable" };
       if (this.isInWasteland()) return { ok: false, reason: "Cannot buy inside Nuclear Wasteland" };
-      const maxCap = kind === "medpack" ? 3 : kind === "rad_away" ? 1 : Infinity;
+      const maxCap = kind === "medpack" ? 3 : (kind === "rad_away" || kind === "kraken_bait") ? 1 : Infinity;
       if (maxCap < Infinity) {
         const curCnt = DS.inventory.items.filter((it) => it.kind === kind).length;
         if (curCnt >= maxCap) return { ok: false, reason: `Max ${maxCap} carried` };
@@ -192,9 +198,16 @@
           const callBtn = document.createElement("button");
           callBtn.type = "button";
           callBtn.className = isAnyNuke ? "btn btn-small btn-danger" : isRestore ? "btn btn-small btn-primary" : "btn btn-small";
-          callBtn.textContent = item.kind === "rad_away" ? "Use (G)" : item.kind === "medpack" ? "Use (H)" : item.kind === "mega_nuke" ? "☄️ Detonate" : item.kind === "nuke" ? "☢️ Detonate" : isRestore ? "🌱 Use on Map" : "Call";
-          callBtn.title = item.kind === "rad_away" ? "Use immediately (Hotkey: G)" : item.kind === "medpack" ? "Use immediately (Hotkey: H)" : isAnyNuke ? "Pick target on the Earth map to detonate!" : isRestore ? "Pick target on the Earth map to restore!" : "Summon right next to you";
+          callBtn.textContent = item.kind === "kraken_bait" ? "🐙 Drop Bait" : item.kind === "rad_away" ? "Use (G)" : item.kind === "medpack" ? "Use (H)" : item.kind === "mega_nuke" ? "☄️ Detonate" : item.kind === "nuke" ? "☢️ Detonate" : isRestore ? "🌱 Use on Map" : "Call";
+          callBtn.title = item.kind === "kraken_bait" ? "Drop into the ocean to lure the Level 2 Nuclear Abyssal Kraken!" : item.kind === "rad_away" ? "Use immediately (Hotkey: G)" : item.kind === "medpack" ? "Use immediately (Hotkey: H)" : isAnyNuke ? "Pick target on the Earth map to detonate!" : isRestore ? "Pick target on the Earth map to restore!" : "Summon right next to you";
           callBtn.addEventListener("click", () => {
+            if (item.kind === "kraken_bait") {
+              if (DS.bossManager && DS.bossManager.kraken) {
+                DS.bossManager.kraken.dropBaitAtPlayer(this._view3d);
+              }
+              this.close();
+              return;
+            }
             if (isMedItem) {
               if (this._view3d.nukes && this._view3d.nukes.useMedItem) this._view3d.nukes.useMedItem(item.kind, this._view3d);
               this.render();

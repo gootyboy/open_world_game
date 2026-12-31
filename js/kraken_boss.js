@@ -325,6 +325,57 @@
       return { ok: true, boss: this.boss };
     }
 
+    dropBaitAtPlayer(view3d) {
+      if (!view3d) return { ok: false, reason: "World not ready" };
+      if (!bossProgress.isLv1Defeated()) return { ok: false, reason: "Defeat Level 1 Boss first!" };
+      if (bossProgress.isLv2Defeated()) return { ok: false, reason: "Level 2 Kraken is already defeated!" };
+      if (this.boss) return { ok: false, reason: "Nuclear Abyssal Kraken is already active!" };
+      const focus = view3d._activeAircraft ? view3d._activeAircraft.root.position : (view3d.player ? view3d.player.root.position : null);
+      if (!focus) return { ok: false, reason: "Enter Play Mode first!" };
+      const yaw = view3d._activeAircraft ? (view3d._activeAircraft.yaw || 0) : (view3d._playerYaw || 0);
+      const tx = focus.x + Math.sin(yaw) * 42;
+      const tz = focus.z + Math.cos(yaw) * 42;
+      const inWater = (view3d.sampleFluidInfo && (view3d.sampleFluidInfo(focus.x, focus.z).inFluid || view3d.sampleFluidInfo(tx, tz).inFluid));
+      if (!inWater) {
+        if (view3d.warZones && view3d.warZones.onWarAlert) {
+          view3d.warZones.onWarAlert({ type: "hit", text: "🌊 Sail into the OCEAN first before dropping Kraken Bait!" });
+        }
+        return { ok: false, reason: "Must be in the ocean to drop Kraken Bait!" };
+      }
+      if (DS.inventory && DS.inventory.consume) DS.inventory.consume("kraken_bait");
+      const rw = DS.REAL_WORLD_BIOME;
+      const tileSpan = view3d._tileSpan || 64;
+      let lon = 0, lat = 0;
+      if (rw && rw.worldXZToLonLat) {
+        const ll = rw.worldXZToLonLat(tx, tz, tileSpan);
+        lon = ll.lon; lat = ll.lat;
+      }
+      const sy = view3d.sampleWorldHeight ? view3d.sampleWorldHeight(tx, tz) : 0;
+      const waterY = sy !== null ? sy : (view3d.waterLevel || 0);
+      this.boss = {
+        level: 2,
+        name: "☢️ Nuclear Abyssal Kraken",
+        lon, lat,
+        wx: tx, wy: waterY, wz: tz,
+        zoneRadiusDeg: 7.0,
+        hp: 300, maxHp: 300,
+        engaged: true,
+        despawnMs: Date.now() + 60 * 60 * 1000,
+        spawned3D: false,
+        mesh: null, tentacles: null, auraRing: null, whirlpool: null,
+        smashTimer: 4.0, smashState: "idle", smashTargetX: tx, smashTargetZ: tz,
+        inkTimer: 6.0, acidTimer: 2.8,
+        superBar: 0, superState: "charging", superTimer: 0,
+      };
+      if (view3d.warZones && view3d.warZones.onWarAlert) {
+        view3d.warZones.onWarAlert({
+          type: "hit",
+          text: "🥩☢️ KRAKEN BAIT DROPPED! The Nuclear Abyssal Kraken rises right in front of you!",
+        });
+      }
+      return { ok: true, boss: this.boss };
+    }
+
     clearBoss() {
       if (this.boss && this.boss.mesh) this.group.remove(this.boss.mesh);
       for (const m of this.mines) this.group.remove(m.mesh);

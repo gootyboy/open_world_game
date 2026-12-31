@@ -465,6 +465,10 @@
     }
 
     spawnVehicleForPlayer(kind, view3d) {
+      if (kind === "kraken_bait") {
+        if (DS.bossManager && DS.bossManager.kraken) DS.bossManager.kraken.dropBaitAtPlayer(view3d);
+        return true;
+      }
       if (!view3d || !view3d.airports || !view3d._playerPos) return null;
       const pPos = view3d._activeAircraft ? view3d._activeAircraft.root.position : view3d._playerPos;
       const yaw = view3d._activeAircraft ? view3d._activeAircraft.yaw : (view3d._playerYaw || 0);
@@ -648,6 +652,7 @@
         k === "plutonium_core" ? "🔵" :
         k === "laser_tank" ? "🔴" :
         k === "carrier_player" ? "🛳️" :
+        k === "kraken_bait" ? "🥩" :
         k === "kraken_sub" ? "🐙" :
         k === "submarine" || k === "stealth_sub" ? "🤿" :
         k === "speedboat" ? "🚤" :

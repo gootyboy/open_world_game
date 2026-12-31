@@ -114,6 +114,7 @@
       { kind: "armor_rad_exo", label: "Rad-Shield Exo Suit (5 HP Armor · 75% Slower Radiation)", category: "Armor", icon: "☣️", price: 20000 },
       { kind: "nuke", label: "Nuclear Bomb (Destroys Entire Area!)", category: "Special", icon: "☢️", price: 50000 },
       { kind: "mega_nuke", label: "Tsar Mega-Nuke (5× Bigger — Planetary Wasteland!)", category: "Special", icon: "☄️", price: 250000 },
+      { kind: "kraken_bait", label: "Kraken Bait (Drop in Ocean to Lure Lv.2 Nuclear Abyssal Kraken!)", category: "Special", icon: "🥩", price: 20000 },
       { kind: "restore_place", label: "Restore Individual Place (1 Destroyed City/Landmark/Hub · Outside Wasteland)", category: "Restoration", icon: "🏗️", price: 10000 },
       { kind: "restore_nuke", label: "Restore Small Nuclear Wasteland (Land & Water Only — Not Places)", category: "Restoration", icon: "🌿", price: 40000 },
       { kind: "restore_mega_nuke", label: "Restore Tsar Mega-Wasteland (Land & Water Only — Not Places)", category: "Restoration", icon: "🌍", price: 200000 },
