@@ -389,65 +389,61 @@
             if (Math.hypot(sp.x - bx, sp.z - bz) < (sp.radius || 16) + r) view3d.seaports.destroySeaportPermanently(k, view3d);
           }
         }
-        // 3. Carve / collapse Mountains, Hills & Volcanoes along the beam!
+        // 3. Carve / collapse Mountains, Hills & Volcanoes along the beam (seamless across chunk borders!)
         if (view3d.chunkMap && view3d._tileSpan) {
           const span = view3d._tileSpan;
           const carveR = r + 3.2;
+          const outerR = carveR * 1.85;
           for (const chunk of view3d.chunkMap.values()) {
             const cx = chunk.tx * span, cz = chunk.tz * span;
-            if (Math.abs(cx - bx) > span * 0.75 || Math.abs(cz - bz) > span * 0.75) continue;
+            if (Math.abs(cx - bx) > span * 0.5 + outerR || Math.abs(cz - bz) > span * 0.5 + outerR) continue;
             const geo = chunk.mesh && chunk.mesh.geometry;
             const posAttr = geo && geo.attributes && geo.attributes.position;
             const colAttr = geo && geo.attributes && geo.attributes.color;
-            if (!posAttr) continue;
+            const aHeightAttr = geo && geo.attributes && geo.attributes.aHeight;
+            const hd = chunk.heightData;
+            if (!posAttr || !hd) continue;
+            const minLandY = hd.oz + hd.baseThickness + 3.72 * 0.5;
             let changed = false;
             for (let i = 0; i < posAttr.count; i++) {
               const wx = cx + posAttr.getX(i), wz = cz + posAttr.getZ(i);
               const d = Math.hypot(wx - bx, wz - bz);
-              if (d > carveR) continue;
-              const f = 1 - d / carveR;
-              const drop = f * f * 1.15;
+              if (d > outerR) continue;
               const cy = posAttr.getY(i);
-              if (cy > 1.8) {
-                posAttr.setY(i, Math.max(1.75, cy - drop));
-                if (colAttr) colAttr.setXYZ(i, 0.14, 0.11, 0.10);
-                changed = true;
+              if (cy <= minLandY + 0.05) continue;
+              const drop = d <= carveR
+                ? Math.pow(1 - d / carveR, 2) * 1.35
+                : (cy > minLandY + 0.6 ? (1 - (d - carveR) / (outerR - carveR)) * 1.4 : 0);
+              if (drop <= 0) continue;
+              const nextY = Math.max(minLandY, cy - drop);
+              posAttr.setY(i, nextY);
+              if (aHeightAttr && aHeightAttr.getX(i) > 0.315) {
+                aHeightAttr.setX(i, Math.max(0.315, aHeightAttr.getX(i) - drop * 0.04));
               }
+              if (colAttr && d <= carveR) colAttr.setXYZ(i, 0.14, 0.11, 0.10);
+              changed = true;
             }
             if (changed) {
-              // Structural support-collapse pass: if side supports of a hill/mountain/volcano were blasted out,
-              // unsupported tall peaks next to the hole collapse downward naturally!
-              for (let pass = 0; pass < 2; pass++) {
-                for (let i = 0; i < posAttr.count; i++) {
-                  const wx = cx + posAttr.getX(i), wz = cz + posAttr.getZ(i);
-                  const d = Math.hypot(wx - bx, wz - bz);
-                  if (d <= carveR || d > carveR * 1.85) continue;
-                  const cy = posAttr.getY(i);
-                  if (cy > 2.4) {
-                    const collapseFrac = (1 - (d - carveR) / (carveR * 0.85));
-                    posAttr.setY(i, Math.max(1.85, cy - collapseFrac * 0.95));
-                  }
-                }
-              }
               posAttr.needsUpdate = true;
               if (colAttr) colAttr.needsUpdate = true;
+              if (aHeightAttr) aHeightAttr.needsUpdate = true;
               if (geo.computeVertexNormals) geo.computeVertexNormals();
-              // Sync heightData.heights so player & vehicle ground physics detect the carved crater immediately!
-              const hd = chunk.heightData;
-              if (hd && hd.heights && hd.cols && hd.rows) {
+              // Sync heightData.heights identically so player & vehicle ground physics match 100%!
+              if (hd.heights && hd.cols && hd.rows) {
                 const { cols, rows, step, ox, oy, oz, baseThickness } = hd;
                 for (let row = 0; row < rows; row++) {
                   for (let col = 0; col < cols; col++) {
                     const idx = row * cols + col;
                     const wx = cx + ox + col * step, wz = cz + oy + row * step;
                     const d = Math.hypot(wx - bx, wz - bz);
-                    if (d > carveR * 1.85) continue;
+                    if (d > outerR) continue;
                     const curY = oz + baseThickness + hd.heights[idx] * 0.5;
-                    if (curY <= 1.8) continue;
+                    if (curY <= minLandY + 0.05) continue;
                     const drop = d <= carveR
-                      ? Math.pow(1 - d / carveR, 2) * 1.15
-                      : (curY > 2.4 ? (1 - (d - carveR) / (carveR * 0.85)) * 1.9 : 0);
-                    const nextY = Math.max(1.75, curY - drop);
+                      ? Math.pow(1 - d / carveR, 2) * 1.35
+                      : (curY > minLandY + 0.6 ? (1 - (d - carveR) / (outerR - carveR)) * 1.4 : 0);
+                    if (drop <= 0) continue;
+                    const nextY = Math.max(minLandY, curY - drop);
                     hd.heights[idx] = (nextY - oz - baseThickness) * 2.0;
                   }
                 }
