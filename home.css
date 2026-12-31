@@ -391,10 +391,10 @@
 .kraken-ink-overlay {
   position: fixed;
   inset: 0;
-  z-index: 25;
+  z-index: 60;
   pointer-events: none;
   background: transparent;
-  transition: opacity 0.25s ease;
+  transition: opacity 0.15s ease;
 }
 
 .war-alert-banner {
@@ -947,10 +947,10 @@
   .kraken-ink-overlay {
   position: fixed;
   inset: 0;
-  z-index: 25;
+  z-index: 60;
   pointer-events: none;
   background: transparent;
-  transition: opacity 0.25s ease;
+  transition: opacity 0.15s ease;
 }
 
 .war-alert-banner { font-size: 0.72rem; padding: 7px 12px; max-width: 88vw; white-space: normal; text-align: center; }

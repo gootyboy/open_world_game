@@ -335,7 +335,7 @@
         lon, lat,
         wx: base.wx, wy: waterY, wz: base.wz,
         zoneRadiusDeg: 48.0,
-        hp: 500, maxHp: 500,
+        hp: 700, maxHp: 700,
         engaged: false,
         despawnMs: Date.now() + 5 * 60 * 1000,
         spawned3D: false,
@@ -387,7 +387,7 @@
         lon, lat,
         wx: tx, wy: waterY, wz: tz,
         zoneRadiusDeg: 48.0,
-        hp: 500, maxHp: 500,
+        hp: 700, maxHp: 700,
         engaged: true,
         despawnMs: Date.now() + 60 * 60 * 1000,
         spawned3D: false,
@@ -566,7 +566,8 @@
       this._time += dt;
       if (this.inkTimer > 0) {
         this.inkTimer = Math.max(0, this.inkTimer - dt);
-        this._setInkOverlay(this.inkTimer / 4.5);
+        // Stay 100% pitch black (opacity 1.0) for 3.5s, only fade during final 1.0s!
+        this._setInkOverlay(this.inkTimer > 1.0 ? 1.0 : this.inkTimer);
       }
       const b = this.boss;
       if (!b || !view3d) return;
@@ -645,9 +646,9 @@
       }
       const pace = b.enraged ? 1.45 : 1.0;
 
-      // Smart, relentless ocean pursuit (actively hunts & circles you across the ocean!)
-      if (dist < 420) {
-        const spd = (b.enraged ? 18.0 : 12.5) * dt;
+      // Fast, relentless ocean pursuit (surges aggressively across the ocean!)
+      if (dist < 480) {
+        const spd = (b.enraged ? 48.0 : 34.0) * dt;
         const dirX = (focus.x - b.wx) / (dist || 1);
         const dirZ = (focus.z - b.wz) / (dist || 1);
         // Surge straight in when > 18u, weave/flank around player when close!
@@ -783,35 +784,48 @@
         this.group.add(mesh);
         this.projectiles.push({ kind: "ink", mesh, vx: (dx / len) * 56, vy: (dy / len) * 56, vz: (dz / len) * 56, life: 2.8 });
       }
-      b.acidTimer -= dt;
-      if (b.acidTimer <= 0 && dist < 95 && focus.y > b.wy + 5.5) {
-        b.acidTimer = 2.4;
+      b.acidTimer -= dt * pace;
+      if (b.acidTimer <= 0 && dist < 165 && focus.y > b.wy + 5.0) {
+        b.acidTimer = 1.15;
         const dx = focus.x - b.wx, dy = focus.y - (b.wy + 8.5), dz = focus.z - b.wz;
         const len = Math.hypot(dx, dy, dz) || 1;
-        const mesh = new THREE.Mesh(this._projGeo, new THREE.MeshBasicMaterial({ color: 0x39ff14 }));
-        mesh.position.set(b.wx, b.wy + 8.5, b.wz);
-        this.group.add(mesh);
-        this.projectiles.push({ kind: "acid", mesh, vx: (dx / len) * 58, vy: (dy / len) * 58, vz: (dz / len) * 58, life: 2.2 });
+        // 3-bolt High-Velocity Homing Anti-Air Plasma Barrage (counters Hypersonic Jets!)
+        for (let k = -1; k <= 1; k++) {
+          const mesh = new THREE.Mesh(this._projGeo, new THREE.MeshBasicMaterial({ color: 0x39ff14 }));
+          mesh.position.set(b.wx + k * 3.5, b.wy + 8.5, b.wz);
+          this.group.add(mesh);
+          this.projectiles.push({
+            kind: "acid", mesh, homing: true, speed: 125,
+            vx: (dx / len) * 125 + k * 14, vy: (dy / len) * 125, vz: (dz / len) * 125, life: 2.8,
+          });
+        }
       }
       for (let i = this.projectiles.length - 1; i >= 0; i--) {
         const p = this.projectiles[i];
         p.life -= dt;
+        if (p.homing && p.life > 0.8) {
+          const hx = focus.x - p.mesh.position.x, hy = focus.y - p.mesh.position.y, hz = focus.z - p.mesh.position.z;
+          const hl = Math.hypot(hx, hy, hz) || 1;
+          p.vx += ((hx / hl) * (p.speed || 110) - p.vx) * Math.min(1, dt * 3.2);
+          p.vy += ((hy / hl) * (p.speed || 110) - p.vy) * Math.min(1, dt * 3.2);
+          p.vz += ((hz / hl) * (p.speed || 110) - p.vz) * Math.min(1, dt * 3.2);
+        }
         p.mesh.position.x += p.vx * dt;
         p.mesh.position.y += p.vy * dt;
         p.mesh.position.z += p.vz * dt;
-        const hit = Math.hypot(p.mesh.position.x - focus.x, p.mesh.position.y - focus.y, p.mesh.position.z - focus.z) < 4.5;
+        const hit = Math.hypot(p.mesh.position.x - focus.x, p.mesh.position.y - focus.y, p.mesh.position.z - focus.z) < 5.5;
         if (hit || p.life <= 0) {
           this.group.remove(p.mesh);
           this.projectiles.splice(i, 1);
           if (hit) {
             if (p.kind === "ink") {
               this.inkTimer = 4.5;
-              this._setInkOverlay(0.9);
+              this._setInkOverlay(1.0);
               if (view3d.warZones && view3d.warZones.onWarAlert) {
-                view3d.warZones.onWarAlert({ type: "hit", text: "🖤☢️ RADIOACTIVE INK BLAST! Vision obscured!" });
+                view3d.warZones.onWarAlert({ type: "hit", text: "🖤☢️ PITCH-BLACK INK SPLAT! Vision blocked!" });
               }
             } else {
-              this._damagePlayer(5, "☢️ KRAKEN ACID SPIT!", view3d);
+              this._damagePlayer(7, "☢️ ANTI-AIR KRAKEN PLASMA!", view3d);
             }
           }
         }
