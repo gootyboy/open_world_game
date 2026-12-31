@@ -697,8 +697,8 @@
         if (view3d && view3d.landmarks) view3d.landmarks.damageLandmarksInBlast(x, z, radius, view3d);
       }
 
-      // Check player hit (on foot, in car, or flying airplane/helicopter) -> 1s black respawn screen!
-      if (this._hitCooldown <= 0 && view3d) {
+      // Check player hit (on foot, in car, or flying airplane/helicopter) — NEVER hurt the player with their own Q shots!
+      if (activeWar !== "player_shot" && this._hitCooldown <= 0 && view3d) {
         const pPos = view3d._activeAircraft ? view3d._activeAircraft.root.position : view3d._playerPos;
         const lethalR = isFlak ? 5.8 : view3d._activeAircraft ? radius * 1.35 : radius * 0.95;
         if (pPos && Math.hypot(pPos.x - x, pPos.y - y, pPos.z - z) < lethalR) {

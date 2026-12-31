@@ -129,6 +129,9 @@
         beamMesh.lookAt(sx0 + ndx * 40, sy0 + ndy * 40, sz0 + ndz * 40);
         this.group.add(beamMesh);
         this.tracers.push({ mesh: beamMesh, vx: 0, vy: 0, vz: 0, life: 0.36 });
+        if (DS.bossManager && DS.bossManager._carveLaserDestruction) {
+          DS.bossManager._carveLaserDestruction({ wx: sx0, wz: sz0 }, ndx, ndz, beamR + 2.2, view3d);
+        }
       } else {
         const shot = new THREE.Mesh(
           this._missileGeo,
@@ -161,7 +164,7 @@
           if (Math.hypot(jp.x - sx, jp.y - sy, jp.z - sz) < 4.8) {
             this.group.remove(j.mesh);
             this.warplanes.splice(i, 1);
-            this._spawnExplosion(jp.x, jp.y, jp.z, 6.5, true, view3d, null);
+            this._spawnExplosion(jp.x, jp.y, jp.z, 6.5, true, view3d, "player_shot");
             const pts = (DS.CONFIG && DS.CONFIG.coins && DS.CONFIG.coins.enemyPlane) || 100;
             if (DS.coins) DS.coins.add(pts, "Enemy Fighter Jet Shot Down!");
             if (this.onWarAlert) this.onWarAlert({ type: "end", text: `🎯 SPLASH ONE! Shot down Enemy Fighter Jet (+${pts} 🪙)` });
@@ -252,7 +255,7 @@
       }
 
       if (hitAny) {
-        this._spawnExplosion(hitX, hitY, hitZ, 6.0, false, view3d, null);
+        this._spawnExplosion(hitX, hitY, hitZ, 6.0, false, view3d, "player_shot");
       }
     },
 

@@ -27,8 +27,8 @@
     v.weaponColor = 0xff1e42;
     v.maxMph = 300;
     v.maxSpeed = 62;
-    v.maxArmorHp = 35;
-    v.armorHp = 35;
+    v.maxArmorHp = 100;
+    v.armorHp = 100;
 
     if (v.exteriorGroup && v.exteriorGroup.clear) v.exteriorGroup.clear();
     const targetGroup = v.exteriorGroup || v.root;
@@ -349,7 +349,7 @@
         if (this.boss.hp <= 0) {
           if (view3d && view3d.warZones) view3d.warZones._spawnExplosion(this.boss.wx, this.boss.wy + 3, this.boss.wz, 14, true, view3d, null);
           if (DS.coins) DS.coins.add(50000, "Defeated Lv.1 Boss: Omega Laser Tank!");
-          if (DS.inventory) DS.inventory.add("laser_tank", "Omega Laser Tank (300 MPH · 35 HP · 6× Laser)");
+          if (DS.inventory) DS.inventory.add("laser_tank", "Omega Laser Tank (300 MPH · 100 HP · 6× Laser)");
           if (view3d && view3d.warZones && view3d.warZones.onWarAlert) {
             view3d.warZones.onWarAlert({
               type: "end",
