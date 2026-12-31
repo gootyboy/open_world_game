@@ -30,10 +30,12 @@
       } catch (_) {}
     },
     isLv1Defeated() {
-      return Boolean(this._load().lv1Defeated || (DS.inventory && DS.inventory.has && DS.inventory.has("laser_tank")));
+      const hasTank = Boolean(DS.inventory && Array.isArray(DS.inventory.items) && DS.inventory.items.some((it) => it && it.kind === "laser_tank"));
+      return Boolean(this._load().lv1Defeated || hasTank);
     },
     isLv2Defeated() {
-      return Boolean(this._load().lv2Defeated || (DS.inventory && DS.inventory.has && DS.inventory.has("kraken_sub")));
+      const hasSub = Boolean(DS.inventory && Array.isArray(DS.inventory.items) && DS.inventory.items.some((it) => it && it.kind === "kraken_sub"));
+      return Boolean(this._load().lv2Defeated || hasSub);
     },
     markLv1Defeated() { const d = this._load(); d.lv1Defeated = true; this._save(d); },
     markLv2Defeated() { const d = this._load(); d.lv2Defeated = true; this._save(d); },
