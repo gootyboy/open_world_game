@@ -19,6 +19,8 @@
     let fullmapNukeKind = "nuke";
     let fullmapRestoreMode = false;
     let fullmapRestoreKind = null;
+    let fullmapKrakenMode = false;
+    let krakenPreviewLonLat = null;
     let fullmapCountryMode = null;
     let fullmapCountryOpts = {};
     let fullmapWarFirstBox = null;
@@ -41,7 +43,7 @@
         DS.customCountry.drawOnMap(dom.fullmapCanvas, fullmapView, fullmapCountryMode);
       }
       if (DS.bossManager && DS.bossManager.drawOnMap) {
-        DS.bossManager.drawOnMap(dom.fullmapCanvas, fullmapView);
+        DS.bossManager.drawOnMap(dom.fullmapCanvas, fullmapView, fullmapKrakenMode ? krakenPreviewLonLat : null);
       }
       if (fullmapRestoreMode && DS.restoration && DS.restoration.drawRestoreOverlay) {
         DS.restoration.drawRestoreOverlay(dom.fullmapCanvas, fullmapView, view3d, fullmapRestoreKind);
@@ -142,10 +144,19 @@
       if (dom.btnFullmapPick) dom.btnFullmapPick.classList.toggle("active", fullmapPickMode);
       if (dom.btnFullmapDirections) dom.btnFullmapDirections.classList.toggle("active", fullmapDirectionsMode);
       if (dom.btnFullmapWar) dom.btnFullmapWar.classList.toggle("active", fullmapWarMode);
+      const bBtn = document.getElementById("btn-fullmap-boss");
+      if (bBtn) {
+        const lv1Done = Boolean(DS.bossProgress && DS.bossProgress.isLv1Defeated());
+        const lv2Done = Boolean(DS.bossProgress && DS.bossProgress.isLv2Defeated());
+        bBtn.classList.toggle("active", fullmapKrakenMode);
+        if (lv2Done) { bBtn.textContent = "🏆 Bosses Defeated"; bBtn.disabled = true; bBtn.style.opacity = "0.5"; }
+        else if (lv1Done) { bBtn.textContent = fullmapKrakenMode ? "🐙 Place Kraken..." : "🐙 Spawn Lv.2 Kraken"; bBtn.disabled = false; bBtn.style.opacity = ""; }
+        else { bBtn.textContent = "💀 Spawn Lv.1 Boss"; bBtn.disabled = false; bBtn.style.opacity = ""; }
+      }
       if (dom.fullmapCanvas) {
         dom.fullmapCanvas.classList.toggle(
           "cursor-map-crosshair",
-          fullmapPickMode || fullmapDirectionsMode || fullmapWarMode || fullmapNukeMode || fullmapRestoreMode || Boolean(fullmapCountryMode)
+          fullmapPickMode || fullmapDirectionsMode || fullmapWarMode || fullmapNukeMode || fullmapRestoreMode || fullmapKrakenMode || Boolean(fullmapCountryMode)
         );
       }
     }
@@ -376,6 +387,24 @@
       btnFullmapBoss.addEventListener("click", () => {
         if (!DS.BossManager || !view3d.scene) return;
         if (!DS.bossManager) DS.bossManager = new DS.BossManager(view3d.scene);
+        const lv1Done = Boolean(DS.bossProgress && DS.bossProgress.isLv1Defeated());
+        const lv2Done = Boolean(DS.bossProgress && DS.bossProgress.isLv2Defeated());
+        if (lv2Done) return;
+        if (lv1Done) {
+          fullmapKrakenMode = !fullmapKrakenMode;
+          krakenPreviewLonLat = null;
+          if (fullmapKrakenMode) {
+            fullmapPickMode = false; fullmapDirectionsMode = false; fullmapWarMode = false; fullmapNukeMode = false; fullmapRestoreMode = false; fullmapCountryMode = null;
+          }
+          syncMapModeButtons();
+          if (dom.fullmapHover) {
+            dom.fullmapHover.textContent = fullmapKrakenMode
+              ? "🐙 MOVE CIRCLE & CLICK OCEAN: Choose where to spawn the Level 2 Nuclear Abyssal Kraken!"
+              : "Scroll to Zoom · Drag to Pan · ✈️ Airport · 🚗 Parking Lot · 🚁 Helipad";
+          }
+          redrawFullMap();
+          return;
+        }
         const res = DS.bossManager.spawnLevel1Boss(view3d);
         if (!res.ok && dom.fullmapHover) dom.fullmapHover.textContent = res.reason;
         else redrawFullMap();
@@ -520,6 +549,13 @@
             }
             return;
           }
+          if (fullmapKrakenMode) {
+            const info = minimap.pixelToLonLat(dom.fullmapCanvas, e.clientX, e.clientY, fullmapView);
+            krakenPreviewLonLat = { lon: info.lon, lat: info.lat };
+            redrawFullMap();
+            dom.fullmapHover.textContent = `🐙 CLICK OCEAN TO SPAWN KRAKEN AT ${info.label.toUpperCase()} (${info.lat.toFixed(1)}°, ${info.lon.toFixed(1)}°)`;
+            return;
+          }
           if (fullmapNukeMode) {
             const info = minimap.pixelToLonLat(dom.fullmapCanvas, e.clientX, e.clientY, fullmapView);
             fullmapView.nukeCursorLon = info.lon;
@@ -575,6 +611,19 @@
         if (!mapDragging) return;
         mapDragging = false;
         if (minimap && dom.fullmapCanvas && Math.hypot(e.clientX - mapDownX, e.clientY - mapDownY) < 14) {
+          if (fullmapKrakenMode && DS.bossManager && DS.bossManager.kraken) {
+            const info = minimap.pixelToLonLat(dom.fullmapCanvas, e.clientX, e.clientY, fullmapView);
+            const res = DS.bossManager.kraken.spawnAtLonLat(info.lon, info.lat, view3d);
+            if (!res.ok) {
+              if (dom.fullmapHover) dom.fullmapHover.textContent = res.reason;
+              return;
+            }
+            fullmapKrakenMode = false;
+            krakenPreviewLonLat = null;
+            syncMapModeButtons();
+            redrawFullMap();
+            return;
+          }
           if (fullmapCountryMode && DS.customCountry) {
             const info = minimap.pixelToLonLat(dom.fullmapCanvas, e.clientX, e.clientY, fullmapView);
             if (fullmapCountryMode === "draw_land") {
@@ -644,6 +693,13 @@
             }
             setFullmapRestoreMode(false);
             closeFullMap();
+            return;
+          }
+          if (fullmapKrakenMode) {
+            const info = minimap.pixelToLonLat(dom.fullmapCanvas, e.clientX, e.clientY, fullmapView);
+            krakenPreviewLonLat = { lon: info.lon, lat: info.lat };
+            redrawFullMap();
+            dom.fullmapHover.textContent = `🐙 CLICK OCEAN TO SPAWN KRAKEN AT ${info.label.toUpperCase()} (${info.lat.toFixed(1)}°, ${info.lon.toFixed(1)}°)`;
             return;
           }
           if (fullmapNukeMode) {

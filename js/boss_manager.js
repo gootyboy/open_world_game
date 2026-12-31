@@ -98,10 +98,12 @@
       this._laserGeo.rotateX(Math.PI / 2);
       this._laserGeo.translate(0, 0, 0.5);
       this._shellGeo = new THREE.SphereGeometry(0.55, 8, 6);
+      this.kraken = DS.KrakenBossManager ? new DS.KrakenBossManager(scene) : null;
+      this.warshipDeck = DS.WarshipDeckManager ? new DS.WarshipDeckManager() : null;
     }
 
     isEngaged() {
-      return Boolean(this.boss && this.boss.engaged);
+      return Boolean((this.boss && this.boss.engaged) || (this.kraken && this.kraken.isEngaged()));
     }
 
     _buildBossMesh() {
@@ -258,6 +260,9 @@
     }
 
     spawnLevel1Boss(view3d) {
+      if (DS.bossProgress && DS.bossProgress.isLv1Defeated()) {
+        return { ok: false, reason: "🏆 Level 1 Boss already defeated! Spawn Level 2 Boss (Nuclear Abyssal Kraken) instead!" };
+      }
       if (this.boss) return { ok: false, reason: "Level 1 Boss is already active on Earth!" };
       const rw = DS.REAL_WORLD_BIOME;
       if (!rw) return { ok: false, reason: "World not loaded" };
@@ -320,6 +325,7 @@
     }
 
     retreat(view3d) {
+      if (this.kraken && this.kraken.boss && this.kraken.boss.engaged) return this.kraken.retreat(view3d);
       if (!this.boss || !this.boss.engaged) return false;
       const penalty = DS.coins ? Math.min(10000, DS.coins.balance) : 0;
       if (penalty > 0 && DS.coins) DS.coins.spend(penalty, "Retreated from Lv.1 Boss");
@@ -334,6 +340,7 @@
     }
 
     hitBossAt(sx, sy, sz, hitRad, dmg, view3d) {
+      if (this.kraken && this.kraken.boss && this.kraken.hitBossAt(sx, sy, sz, hitRad, dmg, view3d)) return true;
       if (!this.boss || !this.boss.spawned3D) return false;
       for (let i = this.minions.length - 1; i >= 0; i--) {
         const m = this.minions[i];
@@ -356,12 +363,13 @@
         }
         if (this.boss.hp <= 0) {
           if (view3d && view3d.warZones) view3d.warZones._spawnExplosion(this.boss.wx, this.boss.wy + 3, this.boss.wz, 14, true, view3d, null);
+          if (DS.bossProgress) DS.bossProgress.markLv1Defeated();
           if (DS.coins) DS.coins.add(50000, "Defeated Lv.1 Boss: Omega Laser Tank!");
           if (DS.inventory) DS.inventory.add("laser_tank", "Omega Laser Tank (300 MPH · 100 HP · 6× Laser)");
           if (view3d && view3d.warZones && view3d.warZones.onWarAlert) {
             view3d.warZones.onWarAlert({
               type: "end",
-              text: "🏆 LEVEL 1 BOSS DEFEATED! +50,000 🪙 & 🔴 Omega Laser Tank unlocked in Inventory!",
+              text: "🏆 LV.1 BOSS DEFEATED! +50,000 🪙, 🔴 Omega Laser Tank unlocked & 🐙 Lv.2 Kraken unlocked on Map!",
             });
           }
           this.clearBoss();
@@ -411,22 +419,22 @@
             const aHeightAttr = geo && geo.attributes && geo.attributes.aHeight;
             const hd = chunk.heightData;
             if (!posAttr || !hd) continue;
-            const minLandY = hd.oz + hd.baseThickness + 3.72 * 0.5;
+            const minLandY = (hd.oz || 0) + (hd.baseThickness || 0.25) + 0.12;
             let changed = false;
             for (let i = 0; i < posAttr.count; i++) {
               const wx = cx + posAttr.getX(i), wz = cz + posAttr.getZ(i);
               const d = Math.hypot(wx - bx, wz - bz);
               if (d > outerR) continue;
               const cy = posAttr.getY(i);
-              if (cy <= minLandY + 0.05) continue;
+              if (cy <= minLandY + 0.02) continue;
               const drop = d <= carveR
-                ? Math.pow(1 - d / carveR, 2) * 3.8
-                : (cy > minLandY + 0.6 ? (1 - (d - carveR) / (outerR - carveR)) * 2.6 : 0);
+                ? Math.pow(1 - d / carveR, 1.4) * 6.5
+                : (cy > minLandY + 0.4 ? (1 - (d - carveR) / (outerR - carveR)) * 3.8 : 0);
               if (drop <= 0) continue;
               const nextY = Math.max(minLandY, cy - drop);
               posAttr.setY(i, nextY);
               if (aHeightAttr && aHeightAttr.getX(i) > 0.315) {
-                aHeightAttr.setX(i, Math.max(0.315, aHeightAttr.getX(i) - drop * 0.04));
+                aHeightAttr.setX(i, Math.max(0.315, aHeightAttr.getX(i) - drop * 0.08));
               }
               if (colAttr && d <= carveR) colAttr.setXYZ(i, 0.14, 0.11, 0.10);
               changed = true;
@@ -436,6 +444,7 @@
               if (colAttr) colAttr.needsUpdate = true;
               if (aHeightAttr) aHeightAttr.needsUpdate = true;
               if (geo.computeVertexNormals) geo.computeVertexNormals();
+              if (geo.computeBoundingSphere) geo.computeBoundingSphere();
               // Sync heightData.heights identically so player & vehicle ground physics match 100%!
               if (hd.heights && hd.cols && hd.rows) {
                 const { cols, rows, step, ox, oy, oz, baseThickness } = hd;
@@ -445,14 +454,14 @@
                     const wx = cx + ox + col * step, wz = cz + oy + row * step;
                     const d = Math.hypot(wx - bx, wz - bz);
                     if (d > outerR) continue;
-                    const curY = oz + baseThickness + hd.heights[idx] * 0.5;
-                    if (curY <= minLandY + 0.05) continue;
+                    const curY = (oz || 0) + (baseThickness || 0.25) + hd.heights[idx] * 0.5;
+                    if (curY <= minLandY + 0.02) continue;
                     const drop = d <= carveR
-                      ? Math.pow(1 - d / carveR, 2) * 3.8
-                      : (curY > minLandY + 0.6 ? (1 - (d - carveR) / (outerR - carveR)) * 2.6 : 0);
+                      ? Math.pow(1 - d / carveR, 1.4) * 6.5
+                      : (curY > minLandY + 0.4 ? (1 - (d - carveR) / (outerR - carveR)) * 3.8 : 0);
                     if (drop <= 0) continue;
                     const nextY = Math.max(minLandY, curY - drop);
-                    hd.heights[idx] = (nextY - oz - baseThickness) * 2.0;
+                    hd.heights[idx] = (nextY - (oz || 0) - (baseThickness || 0.25)) * 2.0;
                   }
                 }
               }
@@ -502,6 +511,8 @@
     update(dt, focus, view3d) {
       this._time += dt;
       if (!focus || !view3d) return;
+      if (this.warshipDeck) this.warshipDeck.update(dt, view3d);
+      if (this.kraken) this.kraken.update(dt, view3d);
       const activeAc = view3d._activeAircraft;
       if (activeAc && activeAc.kind === "laser_tank") {
         this.playerSuperCharge = Math.min(30.0, this.playerSuperCharge + dt);
@@ -516,8 +527,10 @@
         }
       }
       if (!this.boss) {
-        this._autoSpawnTimer -= dt;
-        if (this._autoSpawnTimer <= 0) this.spawnLevel1Boss(view3d);
+        if (!(DS.bossProgress && DS.bossProgress.isLv1Defeated()) && !(this.kraken && this.kraken.boss)) {
+          this._autoSpawnTimer -= dt;
+          if (this._autoSpawnTimer <= 0) this.spawnLevel1Boss(view3d);
+        }
         return;
       }
 
@@ -799,7 +812,8 @@
       }
     }
 
-    drawOnMap(canvas, viewState) {
+    drawOnMap(canvas, viewState, krakenPreview) {
+      if (this.kraken && this.kraken.drawOnMap) this.kraken.drawOnMap(canvas, viewState, krakenPreview);
       if (!canvas || !this.boss) return;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
@@ -835,6 +849,7 @@
     }
 
     drawOnCornerMinimap(canvas) {
+      if (this.kraken && this.kraken.drawOnCornerMinimap) this.kraken.drawOnCornerMinimap(canvas);
       if (!canvas || !this.boss) return;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;

@@ -409,6 +409,9 @@
       } else if (kind === "stealth_sub" && DS.StealthSub3D) {
         v = new DS.StealthSub3D(this.scene, view3d.airports._nextId++, null);
         v.setScale(Math.max(0.38, Math.min(1.15, pScale * 2.4)));
+      } else if (kind === "kraken_sub" && DS.KrakenSub3D) {
+        v = new DS.KrakenSub3D(this.scene, view3d.airports._nextId++, null);
+        v.setScale(Math.max(0.42, Math.min(1.25, pScale * 2.6)));
       } else if (kind === "destroyer_player" && DS.PlayerDestroyer3D) {
         v = new DS.PlayerDestroyer3D(this.scene, view3d.airports._nextId++, null);
         v.setScale(Math.max(0.45, Math.min(1.3, pScale * 2.8)));
@@ -645,6 +648,7 @@
         k === "plutonium_core" ? "🔵" :
         k === "laser_tank" ? "🔴" :
         k === "carrier_player" ? "🛳️" :
+        k === "kraken_sub" ? "🐙" :
         k === "submarine" || k === "stealth_sub" ? "🤿" :
         k === "speedboat" ? "🚤" :
         k === "yacht" ? "🛥️" :
