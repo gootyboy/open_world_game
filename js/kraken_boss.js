@@ -203,75 +203,102 @@
     _buildKrakenMesh() {
       const THREE = global.THREE;
       const g = new THREE.Group();
-      const skinMat = new THREE.MeshStandardMaterial({ color: 0x0b2622, metalness: 0.35, roughness: 0.45 });
-      const armorMat = new THREE.MeshStandardMaterial({ color: 0x123b32, metalness: 0.55, roughness: 0.35 });
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0x071a18, metalness: 0.42, roughness: 0.36 });
+      const armorMat = new THREE.MeshStandardMaterial({ color: 0x0f2e28, metalness: 0.68, roughness: 0.28 });
+      const darkPlate = new THREE.MeshStandardMaterial({ color: 0x050d0c, metalness: 0.80, roughness: 0.22 });
       const glowMat = new THREE.MeshBasicMaterial({ color: 0x39ff14, fog: false });
-      const eyeMat = new THREE.MeshBasicMaterial({ color: 0xa3ff12, fog: false });
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0xc6ff00, fog: false });
 
-      // 1. Massive Bulbous Mantle Head + Armored Dorsal Ridge
-      const mantle = new THREE.Mesh(new THREE.SphereGeometry(6.8, 16, 14), skinMat);
-      mantle.scale.set(1.0, 1.45, 1.15);
-      mantle.position.set(0, 7.2, 0);
+      // 1. Sculpted Armored Mantle + Layered Chitin Plates + Dorsal Bio-Reactor Fins
+      const mantle = new THREE.Mesh(new THREE.SphereGeometry(7.2, 20, 16), skinMat);
+      mantle.scale.set(1.05, 1.5, 1.2);
+      mantle.position.set(0, 8.0, 0);
       g.add(mantle);
-
-      const crown = new THREE.Mesh(new THREE.ConeGeometry(5.6, 8.5, 8), armorMat);
-      crown.position.set(0, 15.8, -0.8);
-      crown.rotation.x = -0.18;
+      for (let p = 0; p < 4; p++) {
+        const plate = new THREE.Mesh(new THREE.CylinderGeometry(5.6 - p * 0.9, 6.4 - p * 0.9, 2.2, 8), p % 2 === 0 ? armorMat : darkPlate);
+        plate.position.set(0, 9.5 + p * 2.5, -0.4 - p * 0.3);
+        plate.rotation.x = -0.15;
+        g.add(plate);
+      }
+      const crown = new THREE.Mesh(new THREE.ConeGeometry(4.2, 7.5, 8), darkPlate);
+      crown.position.set(0, 19.2, -1.4);
+      crown.rotation.x = -0.22;
       g.add(crown);
-
-      // Glowing radioactive bio-vents along the mantle
-      for (let i = 0; i < 6; i++) {
-        const ang = (i / 6) * Math.PI * 2;
-        const vent = new THREE.Mesh(new THREE.SphereGeometry(0.85, 8, 8), glowMat);
-        vent.position.set(Math.sin(ang) * 6.2, 8.5 + (i % 2) * 2.2, Math.cos(ang) * 6.6);
+      // Twin Lateral Armored Fins
+      for (const sx of [-1, 1]) {
+        const fin = new THREE.Mesh(new THREE.ConeGeometry(3.4, 9.5, 4), armorMat);
+        fin.position.set(sx * 7.2, 13.5, -1.2);
+        fin.rotation.z = sx * -1.05;
+        fin.rotation.x = -0.25;
+        g.add(fin);
+      }
+      // Glowing Radioactive Bio-Reactor Veins + Armored Beak
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2;
+        const vent = new THREE.Mesh(new THREE.OctahedronGeometry(0.95, 1), glowMat);
+        vent.position.set(Math.sin(ang) * 6.8, 8.5 + (i % 2) * 3.0, Math.cos(ang) * 7.4);
         g.add(vent);
       }
-
-      // Twin fierce glowing neon-green eyes
-      for (const sx of [-3.2, 3.2]) {
-        const eye = new THREE.Mesh(new THREE.SphereGeometry(1.35, 12, 10), eyeMat);
-        eye.position.set(sx, 5.2, 5.8);
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(2.6, 4.2, 6), darkPlate);
+      beak.position.set(0, 2.4, 6.4);
+      beak.rotation.x = Math.PI * 0.65;
+      g.add(beak);
+      // Twin Fierce Glowing Eyes + Slit Pupils
+      for (const sx of [-3.4, 3.4]) {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(1.5, 14, 12), eyeMat);
+        eye.position.set(sx, 5.6, 6.2);
         g.add(eye);
+        const pupil = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.8, 0.5), darkPlate);
+        pupil.position.set(sx, 5.6, 7.55);
+        g.add(pupil);
       }
 
-      // 2. 8 Articulated Multi-Segment Tentacles
+      // 2. 8 Articulated Multi-Segment Tentacles with Glowing Suction Nodes
       const tentacles = [];
       for (let i = 0; i < 8; i++) {
         const baseAng = (i / 8) * Math.PI * 2;
         const tPivot = new THREE.Group();
-        tPivot.position.set(Math.sin(baseAng) * 5.2, 1.8, Math.cos(baseAng) * 5.2);
+        tPivot.position.set(Math.sin(baseAng) * 5.6, 1.8, Math.cos(baseAng) * 5.6);
         tPivot.rotation.y = baseAng;
-        for (let seg = 0; seg < 4; seg++) {
-          const rTop = 1.35 - seg * 0.28;
-          const rBot = 1.65 - seg * 0.30;
-          const segMesh = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, 4.4, 8), seg % 2 === 0 ? skinMat : armorMat);
-          segMesh.position.set(0, 1.6 + seg * 3.1, 2.2 + seg * 3.2);
-          segMesh.rotation.x = 0.72 + seg * 0.14;
+        for (let seg = 0; seg < 5; seg++) {
+          const rTop = 1.45 - seg * 0.24;
+          const rBot = 1.75 - seg * 0.26;
+          const segMesh = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, 4.6, 10), seg % 2 === 0 ? skinMat : armorMat);
+          segMesh.position.set(0, 1.8 + seg * 3.0, 2.4 + seg * 3.4);
+          segMesh.rotation.x = 0.68 + seg * 0.14;
           tPivot.add(segMesh);
-          const node = new THREE.Mesh(new THREE.SphereGeometry(0.45, 6, 6), glowMat);
-          node.position.set(0, 1.2 + seg * 3.1, 3.2 + seg * 3.2);
+          const node = new THREE.Mesh(new THREE.SphereGeometry(0.46 - seg * 0.05, 8, 8), glowMat);
+          node.position.set(0, 1.3 + seg * 3.0, 3.5 + seg * 3.4);
           tPivot.add(node);
         }
         g.add(tPivot);
         tentacles.push({ pivot: tPivot, baseAng, smashing: false });
       }
 
-      // 3. Temporary Radioactive Sea Aura Ring
+      // 3. Boiling Acid Core Ring (34u) + Small-Nuke-Sized Nuclear Sea Aura Ring (180u)
+      const acidRing = new THREE.Mesh(
+        new THREE.RingGeometry(8, 34, 40),
+        new THREE.MeshBasicMaterial({ color: 0xa3ff12, transparent: true, opacity: 0.34, side: THREE.DoubleSide, fog: false })
+      );
+      acidRing.rotation.x = -Math.PI / 2;
+      acidRing.position.y = 0.42;
+      g.add(acidRing);
+
       const auraRing = new THREE.Mesh(
-        new THREE.RingGeometry(12, 58, 40),
-        new THREE.MeshBasicMaterial({ color: 0x39ff14, transparent: true, opacity: 0.22, side: THREE.DoubleSide, fog: false })
+        new THREE.RingGeometry(34, 180, 48),
+        new THREE.MeshBasicMaterial({ color: 0x39ff14, transparent: true, opacity: 0.18, side: THREE.DoubleSide, fog: false })
       );
       auraRing.rotation.x = -Math.PI / 2;
-      auraRing.position.y = 0.35;
+      auraRing.position.y = 0.32;
       g.add(auraRing);
 
       // 4. Whirlpool Super Ring (hidden until 30s Super Attack!)
       const whirlpool = new THREE.Mesh(
-        new THREE.TorusGeometry(26, 1.8, 10, 36),
-        new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.75, fog: false })
+        new THREE.TorusGeometry(28, 2.0, 12, 40),
+        new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.78, fog: false })
       );
       whirlpool.rotation.x = Math.PI / 2;
-      whirlpool.position.y = 0.9;
+      whirlpool.position.y = 1.0;
       whirlpool.visible = false;
       g.add(whirlpool);
 
@@ -305,7 +332,7 @@
         name: "☢️ Nuclear Abyssal Kraken",
         lon, lat,
         wx: base.wx, wy: waterY, wz: base.wz,
-        zoneRadiusDeg: 7.0,
+        zoneRadiusDeg: 24.0,
         hp: 300, maxHp: 300,
         engaged: false,
         despawnMs: Date.now() + 5 * 60 * 1000,
@@ -357,7 +384,7 @@
         name: "☢️ Nuclear Abyssal Kraken",
         lon, lat,
         wx: tx, wy: waterY, wz: tz,
-        zoneRadiusDeg: 7.0,
+        zoneRadiusDeg: 24.0,
         hp: 300, maxHp: 300,
         engaged: true,
         despawnMs: Date.now() + 60 * 60 * 1000,
@@ -534,17 +561,38 @@
         t.pivot.rotation.x = lift;
       }
 
-      // 1. Temporary Nuclear Sea Aura radiation drain (within 58u)
-      if (dist < 58) {
+      // 1. Real Small-Nuke-Sized Radioactivity (180u) + Boiling Acid Core near Kraken (34u, melts vehicles in 5s!)
+      const ac = view3d._activeAircraft;
+      const radProof = Boolean(ac && ac.radiationProof);
+      const nukes = view3d.nukes;
+      if (dist < 180) {
+        const radImmune = Boolean(nukes && nukes._radImmuneTimer > 0);
+        if (!radProof && !radImmune && nukes) {
+          nukes._inRadiation = true;
+          const haz = nukes.hasHazmatSuit && nukes.hasHazmatSuit();
+          const radDrain = (haz ? 3.2 : 13.0) * dt;
+          nukes.playerHealth = Math.max(0, (nukes.playerHealth || 100) - radDrain);
+          if (nukes.updateHealthHud) nukes.updateHealthHud(view3d);
+          if (nukes.playerHealth <= 0 && view3d.warZones && view3d.warZones._triggerPlayerHit) {
+            nukes.playerHealth = 100;
+            view3d.warZones._triggerPlayerHit(view3d, null);
+          }
+        }
+      }
+      if (dist < 34 && focus.y < b.wy + 6.0 && !radProof) {
         this._radTick += dt;
-        const ac = view3d._activeAircraft;
-        const radProof = Boolean(ac && ac.radiationProof);
-        if (!radProof && this._radTick >= 2.2) {
+        if (this._radTick >= 0.5) {
           this._radTick = 0;
-          if (DS.nukes && DS.nukes.applyExternalRadiation) {
-            DS.nukes.applyExternalRadiation(4, view3d);
-          } else if (ac && ac.armorHp > 1) {
-            ac.armorHp -= 1;
+          if (ac) {
+            const meltDmg = Math.max(1, Math.ceil((ac.maxArmorHp || 10) * 0.10)); // 20% maxHP/sec -> melts in 5 seconds!
+            this._damagePlayer(meltDmg, "🧪 BOILING KRAKEN ACID! Hull melting (5s) — pull back!", view3d);
+          } else if (nukes) {
+            nukes.playerHealth = Math.max(0, (nukes.playerHealth || 100) - 18);
+            if (nukes.updateHealthHud) nukes.updateHealthHud(view3d);
+            if (nukes.playerHealth <= 0 && view3d.warZones && view3d.warZones._triggerPlayerHit) {
+              nukes.playerHealth = 100;
+              view3d.warZones._triggerPlayerHit(view3d, null);
+            }
           }
         }
       }
