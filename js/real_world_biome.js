@@ -85,14 +85,17 @@
       [-52, 60], [-42, 60], [-32, 68], [-20, 74], [-18, 81], [-36, 83],
       [-56, 81], [-70, 77], [-56, 70], [-52, 60],
     ],
-    // Hawaii (Big Island, Maui, Oahu, Kauai)
+    // Hawaii Archipelago (Big Island, Maui, Oahu, Kauai — also reinforced by ISLAND_STAMPS!)
     [[-156.1, 19.0], [-154.8, 19.5], [-155.1, 20.1], [-155.9, 20.2], [-156.1, 19.0]],
     [[-156.7, 20.6], [-156.0, 20.7], [-156.2, 21.0], [-156.7, 20.9], [-156.7, 20.6]],
     [[-158.3, 21.3], [-157.6, 21.3], [-157.8, 21.7], [-158.3, 21.6], [-158.3, 21.3]],
-    // Cuba / Caribbean
+    [[-159.8, 21.85], [-159.2, 21.9], [-159.3, 22.25], [-159.8, 22.2], [-159.8, 21.85]],
+    // Cuba, Hispaniola, Jamaica, Puerto Rico (Caribbean)
     [[-84, 22], [-75, 20], [-76, 22], [-84, 23]],
-    // Iceland
+    [[-74.5, 18.2], [-68.4, 18.3], [-69.2, 19.9], [-73.8, 20.0], [-74.5, 18.2]],
+    // Iceland & Svalbard
     [[-24, 64], [-14, 64], [-14, 66], [-24, 66]],
+    [[11, 77], [24, 77], [26, 80], [12, 80], [11, 77]],
     // South America
     [
       [-78, 9], [-72, 12], [-62, 10], [-50, 1], [-35, -6], [-38, -14],
@@ -121,10 +124,12 @@
     [[130, 31], [136, 34], [141, 36], [145, 44], [141, 45], [139, 39], [133, 35], [130, 31]],
     // Philippines
     [[120, 18], [126, 12], [124, 6], [120, 10], [120, 18]],
-    // Borneo, Sumatra, Java, New Guinea
+    // Borneo, Sumatra, Java, Sulawesi, Taiwan, New Guinea
     [[109, 2], [118, 6], [117, -3], [111, -3], [109, 2]],
     [[95, 5], [100, 2], [105, -6], [102, -6], [95, 5]],
     [[106, -6], [114, -8], [114, -7], [106, -5]],
+    [[119, 1], [125, 1.5], [122, -5], [119, -5], [119, 1]],
+    [[120.2, 22.0], [122.0, 25.2], [121.4, 25.3], [120.0, 22.6], [120.2, 22.0]],
     [[131, -2], [141, -3], [150, -10], [143, -9], [136, -5], [131, -2]],
     // Africa
     [
@@ -141,14 +146,64 @@
       [153, -27], [150, -37], [141, -38], [136, -35], [129, -32], [115, -34],
       [113, -26], [114, -22],
     ],
-    // New Zealand
-    [[167, -46], [174, -41], [178, -37], [173, -35], [172, -41], [167, -46]],
+    // Tasmania & New Zealand (Distinct South Island + North Island)
+    [[144.8, -41.0], [148.2, -41.0], [147.6, -43.5], [145.2, -43.2], [144.8, -41.0]],
+    [[166.5, -46.2], [173.8, -41.2], [171.6, -41.0], [167.2, -45.5], [166.5, -46.2]],
+    [[173.0, -35.0], [178.4, -37.8], [175.4, -41.3], [173.5, -39.2], [173.0, -35.0]],
     // Antarctica
     [
       [-180, -72], [-140, -74], [-100, -73], [-64, -64], [-55, -65], [-30, -72],
       [0, -70], [45, -68], [90, -67], [135, -67], [170, -72], [180, -72],
       [180, -90], [-180, -90],
     ],
+  ];
+
+  // Crisp Real-World Island Archipelagos: [lon, lat, rxDeg, ryDeg, peakBoost]
+  // Stamped directly onto the 512x256 Earth grid so small volcanic & Oceania islands stay distinct!
+  const ISLAND_STAMPS = [
+    // Hawaii Archipelago (5 distinct islands: Big Island, Maui, Molokai, Oahu, Kauai)
+    [-155.4, 19.55, 0.95, 0.85, 0.24],  // Big Island (Hawaii)
+    [-156.35, 20.80, 0.55, 0.45, 0.16], // Maui
+    [-157.05, 21.14, 0.42, 0.30, 0.10], // Molokai
+    [-157.95, 21.48, 0.52, 0.44, 0.14], // Oahu (Honolulu)
+    [-159.52, 22.06, 0.50, 0.44, 0.15], // Kauai
+    // Oceania & South Pacific Archipelagos
+    [177.9, -17.8, 1.05, 0.85, 0.16],   // Fiji (Viti Levu)
+    [179.3, -16.6, 0.78, 0.58, 0.12],   // Fiji (Vanua Levu)
+    [165.6, -21.3, 1.45, 0.75, 0.16],   // New Caledonia
+    [167.2, -16.0, 0.75, 1.15, 0.14],   // Vanuatu (North)
+    [168.4, -17.8, 0.65, 0.75, 0.12],   // Vanuatu (Efate)
+    [159.9, -9.5, 1.55, 0.80, 0.16],    // Solomon Islands (Guadalcanal)
+    [156.8, -7.8, 1.15, 0.75, 0.14],    // Solomon Islands (New Georgia)
+    [-172.1, -13.8, 0.82, 0.58, 0.14],  // Samoa (Savaii / Upolu)
+    [-175.2, -21.1, 0.68, 0.78, 0.10],  // Tonga
+    [-149.4, -17.6, 0.82, 0.68, 0.18],  // Tahiti (French Polynesia)
+    [-151.7, -16.5, 0.58, 0.52, 0.14],  // Bora Bora / Society Islands
+    [-139.5, -9.4, 0.70, 0.65, 0.14],   // Marquesas Islands
+    [-159.8, -21.2, 0.65, 0.58, 0.10],  // Cook Islands (Rarotonga)
+    [144.8, 13.5, 0.65, 0.78, 0.12],    // Guam / Mariana Islands
+    [134.5, 7.5, 0.65, 0.72, 0.10],     // Palau
+    [158.2, 6.9, 0.72, 0.58, 0.10],     // Micronesia (Pohnpei)
+    [171.2, 7.1, 0.78, 0.62, 0.08],     // Marshall Islands
+    [173.0, 1.4, 0.75, 0.60, 0.08],     // Kiribati
+    [-109.35, -27.12, 0.68, 0.58, 0.14],// Easter Island (Rapa Nui)
+    [-90.9, -0.6, 0.95, 0.85, 0.18],    // Galapagos Islands
+    // Caribbean, Atlantic, Mediterranean & Indian Ocean Islands
+    [-77.3, 18.1, 0.88, 0.52, 0.14],    // Jamaica
+    [-66.5, 18.2, 0.78, 0.48, 0.12],    // Puerto Rico
+    [-77.5, 24.6, 0.95, 0.95, 0.08],    // Bahamas
+    [-28.0, 38.6, 0.85, 0.58, 0.14],    // Azores
+    [-16.2, 28.3, 1.05, 0.62, 0.18],    // Canary Islands (Tenerife)
+    [-23.6, 15.1, 0.78, 0.62, 0.12],    // Cape Verde
+    [-59.2, -51.8, 1.35, 0.85, 0.12],   // Falkland Islands
+    [14.1, 37.6, 1.05, 0.72, 0.16],     // Sicily
+    [9.0, 40.1, 0.78, 1.15, 0.14],      // Sardinia
+    [9.1, 42.1, 0.58, 0.82, 0.14],      // Corsica
+    [24.9, 35.2, 1.35, 0.55, 0.14],     // Crete
+    [33.3, 35.1, 0.95, 0.55, 0.12],     // Cyprus
+    [73.2, 3.2, 0.72, 1.25, 0.08],      // Maldives
+    [55.5, -4.6, 0.65, 0.60, 0.10],     // Seychelles
+    [57.5, -20.2, 0.68, 0.62, 0.12],    // Mauritius / Reunion
   ];
 
   // Major real-world mountain ranges: [lon, lat, rxDeg, ryDeg, heightBoost]
@@ -234,8 +289,8 @@
       this.originLonDeg = -75.5;
       this.originLatTopDeg = 41.8;
 
-      this.gridW = 256;
-      this.gridH = 128;
+      this.gridW = 512;
+      this.gridH = 256;
       this._baked = false;
       this.earthHeight = null;
       this.landMask = null;
@@ -341,6 +396,32 @@
         dst = tmp;
       }
       this.landMask.set(src);
+
+      // Stamp crisp individual island archipelagos AFTER blur so small islands (Hawaii, Fiji, Tahiti, etc.) stay distinct!
+      for (let s = 0; s < ISLAND_STAMPS.length; s++) {
+        const [ilon, ilat, rawRx, rawRy, boost] = ISLAND_STAMPS[s];
+        const rx = Math.max(rawRx, 0.72);
+        const ry = Math.max(rawRy, 0.68);
+        const xMin = Math.max(0, Math.floor(((ilon - rx * 1.5 + 180) / 360) * W));
+        const xMax = Math.min(W - 1, Math.ceil(((ilon + rx * 1.5 + 180) / 360) * W));
+        const yMin = Math.max(0, Math.floor(((90 - (ilat + ry * 1.5)) / 180) * H));
+        const yMax = Math.min(H - 1, Math.ceil(((90 - (ilat - ry * 1.5)) / 180) * H));
+        for (let y = yMin; y <= yMax; y++) {
+          const lat = 90 - ((y + 0.5) / H) * 180;
+          const dy = (lat - ilat) / ry;
+          for (let x = xMin; x <= xMax; x++) {
+            const lon = -180 + ((x + 0.5) / W) * 360;
+            const dx = (lon - ilon) / rx;
+            const d2 = dx * dx + dy * dy;
+            if (d2 < 1.35) {
+              const idx = y * W + x;
+              const mask = d2 < 0.55 ? 0.96 : Math.exp(-(d2 - 0.55) * 2.4);
+              if (mask > this.landMask[idx]) this.landMask[idx] = mask;
+              if (d2 < 0.9 && boost > this.mtnField[idx]) this.mtnField[idx] = boost * (1 - d2 * 0.55);
+            }
+          }
+        }
+      }
 
       // Fast macro-only base elevation for minimap & region queries (zero periodicNoise2D loops!
       // All actual 3D mountain peaks, coastlines, hills & craggy volcano slopes are generated by Diamond-Square!)

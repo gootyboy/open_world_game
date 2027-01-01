@@ -178,7 +178,9 @@
     ["SPAIN", -4, 40], ["ITALY", 12.5, 42.5], ["RUSSIA", 95, 62], ["EGYPT", 30, 26.5],
     ["NIGERIA", 8, 9], ["SOUTH AFRICA", 24, -29], ["SAUDI ARABIA", 45, 24], ["TURKEY", 35, 39],
     ["INDIA", 79, 22], ["CHINA", 104, 35], ["JAPAN", 138, 36], ["SOUTH KOREA", 127.8, 36.5],
-    ["INDONESIA", 118, -2], ["AUSTRALIA", 134, -25], ["GREENLAND", -42, 72],
+    ["INDONESIA", 118, -2], ["AUSTRALIA", 134, -25], ["NEW ZEALAND", 172, -42],
+    ["HAWAII", -157, 20.8], ["FIJI", 178, -17.5], ["TAHITI", -149.4, -17.6],
+    ["SAMOA", -172, -13.8], ["PAPUA NEW GUINEA", 144, -6], ["GREENLAND", -42, 72],
   ];
 
   function drawFullMapPlaceLabels(ctx, toScreen, zoom, dpr, cw, ch, drawSelectableIcon) {
