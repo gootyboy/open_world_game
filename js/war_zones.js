@@ -709,37 +709,39 @@
 
     update(dt, focus, view3d) {
       if (!this.enabled || !focus || !view3d) return;
-      if (DS.bossManager && DS.bossManager.alien && DS.bossManager.alien.isWarPaused()) return;
+      const warPaused = Boolean(DS.bossManager && DS.bossManager.alien && DS.bossManager.alien.isWarPaused());
       this._time += dt;
       if (this._hitCooldown > 0) this._hitCooldown -= dt;
       const nowMs = Date.now();
 
-      for (let i = this.wars.length - 1; i >= 0; i--) {
-        if (nowMs >= this.wars[i].endMs) {
-          const ended = this.wars.splice(i, 1)[0];
-          if (this.onWarAlert) this.onWarAlert({ type: "end", text: `🕊️ CEASEFIRE: ${ended.a} and ${ended.b} ended their war.` });
+      if (!warPaused) {
+        for (let i = this.wars.length - 1; i >= 0; i--) {
+          if (nowMs >= this.wars[i].endMs) {
+            const ended = this.wars.splice(i, 1)[0];
+            if (this.onWarAlert) this.onWarAlert({ type: "end", text: `🕊️ CEASEFIRE: ${ended.a} and ${ended.b} ended their war.` });
+          }
+        }
+
+        this._checkTimer -= dt;
+        if (this._checkTimer <= 0) {
+          this._checkTimer = 24.0 + Math.random() * 18.0;
+          const prob = this.wars.length === 0 ? 0.55 : this.wars.length === 1 ? 0.30 : 0.14;
+          if (Math.random() < prob) this._tryStartRandomWar(nowMs);
+        }
+
+        // Background global war strikes: ANY airport, helipad, or parking lot inside ANY active war zone
+        // anywhere on Earth can be bombed & permanently destroyed, not just the one near you!
+        if (this.wars.length > 0 && view3d.airports) {
+          this._remoteStrikeTimer -= dt;
+          if (this._remoteStrikeTimer <= 0) {
+            const isWW = this.wars.some((w) => w.isFullWorldWar);
+            this._remoteStrikeTimer = isWW ? 7.0 + Math.random() * 6.0 : 14.0 + Math.random() * 12.0;
+            this._simulateRemoteWarStrike(view3d);
+          }
         }
       }
 
-      this._checkTimer -= dt;
-      if (this._checkTimer <= 0) {
-        this._checkTimer = 24.0 + Math.random() * 18.0;
-        const prob = this.wars.length === 0 ? 0.55 : this.wars.length === 1 ? 0.30 : 0.14;
-        if (Math.random() < prob) this._tryStartRandomWar(nowMs);
-      }
-
-      // Background global war strikes: ANY airport, helipad, or parking lot inside ANY active war zone
-      // anywhere on Earth can be bombed & permanently destroyed, not just the one near you!
-      if (this.wars.length > 0 && view3d.airports) {
-        this._remoteStrikeTimer -= dt;
-        if (this._remoteStrikeTimer <= 0) {
-          const isWW = this.wars.some((w) => w.isFullWorldWar);
-          this._remoteStrikeTimer = isWW ? 7.0 + Math.random() * 6.0 : 14.0 + Math.random() * 12.0;
-          this._simulateRemoteWarStrike(view3d);
-        }
-      }
-
-      const activeWar = this.getWarAtWorldXZ(focus.x, focus.z, view3d._tileSpan || 64);
+      const activeWar = warPaused ? null : this.getWarAtWorldXZ(focus.x, focus.z, view3d._tileSpan || 64);
 
       if (activeWar) {
         const remMs = activeWar.endMs - nowMs;
