@@ -823,12 +823,20 @@ test("20. Earth Finale (Lv.3 Alien Mothership, Supernova/Nebula, 5 Parts, Antima
   const takeoffHud = bossMgr.getExtraHudRows(fakeView).join(" ");
   assert(takeoffHud.includes('Ready for Takeoff ("C")'), 'HUD must display Ready for Takeoff ("C")');
   fin.novaCharge = 25;
-  assert.strictEqual(fin.handleSpaceshipCKey(fakeView), true, "C key triggers Space Liftoff cinematic when Ready for Takeoff");
-  assert.strictEqual(bossMgr.liftoff.active, true, "Space Liftoff cinematic must activate on C");
-  bossMgr.liftoff.update(8.0, fakeView);
+  assert.strictEqual(fin.handleSpaceshipCKey(fakeView), true, "C key triggers uncancellable 5..1 Space Liftoff");
+  assert.strictEqual(bossMgr.liftoff.active, true, "Space Liftoff must activate on C");
+  assert.strictEqual(bossMgr.liftoff.phase, "countdown", "Liftoff must begin with 5..1 accelerating spin countdown");
+  const yawStart = ship.yaw;
+  bossMgr.liftoff.update(2.5, fakeView);
+  assert(ship.yaw > yawStart + 5, "Spaceship must spin faster during countdown");
+  bossMgr.liftoff.update(2.6, fakeView);
+  assert.strictEqual(bossMgr.liftoff.phase, "launch", "Liftoff must launch at 0s");
+  bossMgr.liftoff.update(7.0, fakeView);
   assert.strictEqual(bossMgr.liftoff.phase, "space_orbit", "Liftoff must reach deep space with whole 3D Earth visible");
   assert(bossMgr.liftoff.earthMesh && bossMgr.liftoff.earthMesh.visible, "Whole 3D Earth sphere must be visible in space");
-  assert.strictEqual(bossMgr.liftoff.tryReturnToEarth(fakeView), true, "SPACE must return smoothly to Earth");
+  bossMgr.liftoff.update(6.0, fakeView);
+  assert.strictEqual(bossMgr.liftoff.isMarsUnlocked(), true, "Solar System Map must unlock Mars");
+  assert.strictEqual(DS.activePlanet, "mars", "First liftoff must land on Mars terrain");
   assert.strictEqual(fin.novaCharge, 25, "Liftoff must not fire Nova");
 
   // Verify free 🔧 Remove Core returns Antimatter Core to Inventory!

@@ -821,7 +821,7 @@
       if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") { e.preventDefault(); view3d.setPlayKey("left", true); return; }
       if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") { e.preventDefault(); view3d.setPlayKey("right", true); return; }
       if (e.key === "Shift") { view3d.setPlayKey("shift", true); return; }
-      if (e.code === "Space" || e.key === " ") { e.preventDefault(); if (DS.alienLiftoff && DS.alienLiftoff.tryReturnToEarth && DS.alienLiftoff.tryReturnToEarth(view3d)) return; if (DS.alienSupernova && DS.alienSupernova.tryExitTrap && DS.alienSupernova.tryExitTrap(view3d)) return; view3d.setPlayKey("jump", true); return; }
+      if (e.code === "Space" || e.key === " ") { e.preventDefault(); if (DS.alienSupernova && DS.alienSupernova.tryExitTrap && DS.alienSupernova.tryExitTrap(view3d)) return; view3d.setPlayKey("jump", true); return; }
       if (state.appMode === "play" && (e.key === "b" || e.key === "B")) {
         e.preventDefault();
         toggleInventory();
