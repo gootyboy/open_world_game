@@ -35,8 +35,26 @@
       this._ringGeo = new THREE.TorusGeometry(3.2, 0.22, 8, 28);
       this._ringGeo.rotateX(Math.PI / 2);
       this._countdownEl = null;
+      this._flashEl = null;
       this._mapModalEl = null;
       DS.activePlanet = DS.activePlanet || "earth";
+    }
+
+    _ensureFlashOverlay() {
+      if (this._flashEl || !global.document || !global.document.body) return this._flashEl;
+      const el = global.document.createElement("div");
+      el.id = "liftoff-blinding-flash";
+      el.style.cssText =
+        "position:fixed;inset:0;pointer-events:none;z-index:58;opacity:0;transition:opacity 0.2s ease;" +
+        "background:radial-gradient(circle,#ffffff 0%,#f5d0fe 40%,#38bdf8 78%,#090416 100%);";
+      global.document.body.appendChild(el);
+      this._flashEl = el;
+      return el;
+    }
+
+    _setFlash(op) {
+      const el = this._ensureFlashOverlay();
+      if (el) el.style.opacity = String(Math.max(0, Math.min(1, op)));
     }
 
     isMarsUnlocked() {
@@ -208,6 +226,7 @@
       this.active = false;
       this.phase = "idle";
       this._setCountdownText(null);
+      this._setFlash(0);
       if (this.earthMesh) this.earthMesh.visible = false;
       if (this.atmoMesh) this.atmoMesh.visible = false;
       if (this.marsMesh) this.marsMesh.visible = false;
@@ -289,57 +308,81 @@
       }
 
       if (this.phase === "countdown") {
-        // 5... 4... 3... 2... 1... — slow spin at 5, accelerating to super-fast spin at 1!
+        // 5... 4... 3... 2... 1... — slow spin at 5, accelerating to ferocious hyperdrive spin at 1 + camera shake!
         this.countdown -= dt;
         const progress = Math.max(0, Math.min(1, (5.0 - this.countdown) / 5.0));
-        const spinRate = 1.2 + progress * progress * 24.0;
+        const spinRate = 1.0 + progress * progress * 28.0;
         ac.yaw += spinRate * dt;
-        if (Math.random() < dt * (3 + progress * 12)) this._spawnExhaustRing(p.x, p.y - 1.5, p.z);
+        if (Math.random() < dt * (4 + progress * 16)) this._spawnExhaustRing(p.x, p.y - 1.5, p.z);
         const sec = Math.max(1, Math.ceil(this.countdown));
-        this._setCountdownText(String(sec), "🚀 ANTIMATTER LIFTOFF SEQUENCE — ENGAGING HYPERDRIVE");
+        const subs = {
+          5: "🟣 IGNITING ANTIMATTER CORE...",
+          4: "⚡ RELEASING PLANETARY GRAVITY LOCK...",
+          3: "🌀 HYPERDRIVE SPIN-UP ACCELERATING...",
+          2: "🔥 ESCAPE VELOCITY CHARGED...",
+          1: "🚀 BRACE FOR INTERPLANETARY LIFTOFF!",
+        };
+        this._setCountdownText(String(sec), subs[sec] || "🚀 LIFTOFF!");
+        if (progress > 0.72) this._setFlash((progress - 0.72) * 1.4);
         if (this.countdown <= 0) {
           this.phase = "launch";
           this.elapsed = 0;
-          this._setCountdownText("LIFTOFF!", "🌌 ENTERING THE BUTTERFLY NEBULA...");
+          this._setFlash(1.0); // Blinding white-violet-cyan ignition flash!
+          this._setCountdownText("LIFTOFF!", "🌌 BREAKING EARTH'S ATMOSPHERE...");
         }
       } else if (this.phase === "launch" || this.phase === "nebula") {
-        if (this.elapsed > 1.2) this._setCountdownText(null);
-        if (Math.random() < dt * 10) this._spawnExhaustRing(p.x, p.y - 2.0, p.z);
-        if (this.elapsed < 3.0) {
-          p.y += (18 + this.elapsed * 18) * dt;
-          ac.pitch = -0.35 * Math.min(1, this.elapsed);
-          ac.yaw += 14.0 * dt;
-        } else if (this.elapsed < 6.5) {
+        // Lingering 2.8-second blinding Antimatter Flash that slowly blooms away into the 3D Butterfly Nebula!
+        if (this.elapsed < 2.8) {
+          const fade = Math.max(0, 1 - Math.max(0, this.elapsed - 0.8) / 2.0);
+          this._setFlash(fade);
+        } else {
+          this._setFlash(0);
+          if (this.elapsed > 3.2) this._setCountdownText(null);
+        }
+        if (Math.random() < dt * 14) this._spawnExhaustRing(p.x, p.y - 2.2, p.z);
+        if (this.elapsed < 3.6) {
+          p.y += (14 + this.elapsed * 14) * dt;
+          ac.pitch = -0.38 * Math.min(1, this.elapsed / 1.5);
+          ac.yaw += 16.0 * dt;
+        } else if (this.elapsed < 9.5) {
+          // 6 full dramatic seconds soaring straight THROUGH the glowing 3D Butterfly Nebula!
           this.phase = "nebula";
-          p.y += 72 * dt;
+          p.y += 46 * dt;
           ac.pitch = -0.45;
-          ac.yaw += 9.0 * dt;
+          ac.yaw += 7.5 * dt;
+          if (this.elapsed > 8.6) this._setFlash((this.elapsed - 8.6) * 0.95);
         } else {
           this.phase = "space_orbit";
+          this._setFlash(0.85);
           if (view3d.terrainGroup) view3d.terrainGroup.visible = false;
           if (this.earthMesh) this.earthMesh.visible = true;
           if (this.atmoMesh) this.atmoMesh.visible = true;
           if (this.marsMesh) this.marsMesh.visible = true;
+          this._setCountdownText("DEEP SPACE", "🌍 EARTH LEFT BEHIND · 🔴 APPROACHING MARS ORBIT...");
         }
       } else if (this.phase === "space_orbit") {
-        const tSpace = this.elapsed - 6.5;
-        p.y += Math.max(6, 36 * Math.exp(-tSpace * 0.25)) * dt;
+        const tSpace = this.elapsed - 9.5;
+        this._setFlash(Math.max(0, 0.85 - tSpace * 0.7));
+        if (tSpace > 3.5) this._setCountdownText(null);
+        p.y += Math.max(5, 34 * Math.exp(-tSpace * 0.22)) * dt;
         ac.pitch = -0.15;
-        ac.yaw += dt * 1.5;
+        ac.yaw += dt * 1.1;
 
-        const earthDrop = 235 + Math.min(340, tSpace * 52);
+        const earthDrop = 230 + Math.min(420, tSpace * 44);
         if (this.earthMesh) {
-          this.earthMesh.position.set(p.x, p.y - earthDrop, p.z + 110);
+          this.earthMesh.position.set(p.x, p.y - earthDrop, p.z + 115);
           this.earthMesh.rotation.y += dt * 0.08;
         }
         if (this.atmoMesh && this.earthMesh) this.atmoMesh.position.copy(this.earthMesh.position);
         if (this.marsMesh) {
-          this.marsMesh.position.set(p.x + 140, p.y + 90, p.z - Math.max(120, 480 - tSpace * 55));
+          this.marsMesh.position.set(p.x + 140, p.y + 90, p.z - Math.max(110, 520 - tSpace * 46));
           this.marsMesh.rotation.y += dt * 0.14;
         }
-        // After 5.5s admiring the whole Earth shrinking & Mars approaching -> open Solar System Map & unlock Mars!
-        if (tSpace >= 5.5) {
+        // Full 8.5s in awe-inspiring Deep Space admiring the whole 3D Earth before opening Solar System Map!
+        if (tSpace >= 8.5) {
           this.phase = "map_unlock";
+          this._setFlash(0);
+          this._setCountdownText(null);
           this.openSolarSystemMap(view3d, true);
         }
       }
@@ -348,11 +391,15 @@
       if (ac.body) ac.body.rotation.x = ac.pitch;
 
       if (view3d.camera) {
+        const shake = this.phase === "countdown" ? Math.max(0, (5 - this.countdown) / 5) * 0.85 : this.phase === "launch" ? 0.65 : 0;
+        const sx = shake ? (Math.random() - 0.5) * shake : 0;
+        const sy = shake ? (Math.random() - 0.5) * shake : 0;
         if (this.phase === "space_orbit" && this.earthMesh) {
-          view3d.camera.position.set(p.x + 18, p.y + 14, p.z - 28);
-          view3d.camera.lookAt(p.x, p.y - 38, p.z + 35);
+          view3d.camera.position.set(p.x + 22, p.y + 16, p.z - 34);
+          view3d.camera.lookAt(p.x, p.y - 42, p.z + 38);
         } else {
-          view3d.camera.position.set(p.x - Math.sin(ac.yaw * 0.1) * 18, p.y + 8, p.z - Math.cos(ac.yaw * 0.1) * 18);
+          const camAng = this.elapsed * 0.35;
+          view3d.camera.position.set(p.x - Math.sin(camAng) * 20 + sx, p.y + 8 + sy, p.z - Math.cos(camAng) * 20);
           view3d.camera.lookAt(p.x, p.y + 3, p.z);
         }
       }

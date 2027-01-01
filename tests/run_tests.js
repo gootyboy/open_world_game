@@ -831,10 +831,10 @@ test("20. Earth Finale (Lv.3 Alien Mothership, Supernova/Nebula, 5 Parts, Antima
   assert(ship.yaw > yawStart + 5, "Spaceship must spin faster during countdown");
   bossMgr.liftoff.update(2.6, fakeView);
   assert.strictEqual(bossMgr.liftoff.phase, "launch", "Liftoff must launch at 0s");
-  bossMgr.liftoff.update(7.0, fakeView);
+  bossMgr.liftoff.update(10.0, fakeView);
   assert.strictEqual(bossMgr.liftoff.phase, "space_orbit", "Liftoff must reach deep space with whole 3D Earth visible");
   assert(bossMgr.liftoff.earthMesh && bossMgr.liftoff.earthMesh.visible, "Whole 3D Earth sphere must be visible in space");
-  bossMgr.liftoff.update(6.0, fakeView);
+  bossMgr.liftoff.update(9.0, fakeView);
   assert.strictEqual(bossMgr.liftoff.isMarsUnlocked(), true, "Solar System Map must unlock Mars");
   assert.strictEqual(DS.activePlanet, "mars", "First liftoff must land on Mars terrain");
   assert.strictEqual(fin.novaCharge, 25, "Liftoff must not fire Nova");
