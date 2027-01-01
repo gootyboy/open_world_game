@@ -1,19 +1,30 @@
 /**
  * alien_liftoff.js
- * Interplanetary Liftoff Cinematic, Solar System Map & Mars Terrain Landing:
+ * Interplanetary Liftoff Cinematic, Full 3D Solar System, 8-Planet Orbital Map & True Mars Terrain:
  * - First "C" press (in 🛸 Alien Spaceship with 🟣 Antimatter Core, before Mars is unlocked):
- *   1. Uncancellable 5..4..3..2..1 countdown — spaceship starts spinning slowly at 5 and accelerates to super-fast at 1
- *   2. Blasts straight through the cloud-level 3D Butterfly Nebula into Outer Space
- *   3. Reveals the WHOLE 3D rotating Planet Earth globe shrinking beneath you as you fly toward Mars
- *   4. Opens the Solar System Map (Earth UNLOCKED, Mars LOCKED -> animated unlock -> lands on Mars!)
- * - Mars Surface: pure red Martian terrain (DS.MARS_BIOME), zero wars/bosses/cities for now
- * - Every "C" press after Mars is unlocked: opens the Solar System Map to click Earth or Mars!
+ *   1. Uncancellable 5..4..3..2..1 countdown — saucer stays level and spins like a classic UFO (slow -> blazing fast!)
+ *   2. 2.8s blinding Antimatter Ignition Flash -> 6s dramatic ascent through the 3D Butterfly Nebula
+ *   3. Deep Space wide-angle Solar System shot showing the Sun, ALL 8 3D planets (rotating Earth, Mars, ringed Saturn...)
+ *   4. Lands on TRUE rusty-red Martian terrain (DS.MARS_BIOME, zero wars/bosses)
+ *   5. AFTER landing, opens the 8-Planet Solar System Map showing Earth UNLOCKED & Mars LOCKED -> animated unlock!
+ * - Every "C" press after Mars is unlocked: opens the 8-Planet Solar System Map to click Earth or Mars!
  */
 (function (global) {
   "use strict";
 
   const DS = (global.DiamondSquare = global.DiamondSquare || {});
   const PLANETS_KEY = "open_world_game_planets_v1";
+
+  const SOLAR_PLANETS = [
+    { id: "mercury", name: "Mercury", size: 22, grad: "radial-gradient(circle at 32% 32%,#d6d3d1,#78716c 65%,#292524)", playable: false },
+    { id: "venus",   name: "Venus",   size: 32, grad: "radial-gradient(circle at 32% 32%,#fef08a,#d97706 65%,#78350f)", playable: false },
+    { id: "earth",   name: "Earth",   size: 38, grad: "radial-gradient(circle at 30% 30%,#4ade80 12%,#2563eb 50%,#1e3a8a 82%,#0f172a)", playable: true },
+    { id: "mars",    name: "Mars",    size: 30, grad: "radial-gradient(circle at 32% 30%,#fb923c,#c2410c 58%,#431407)", playable: true },
+    { id: "jupiter", name: "Jupiter", size: 58, grad: "repeating-linear-gradient(-12deg,#fed7aa 0px,#c2410c 8px,#fdba74 16px,#9a3412 24px)", playable: false },
+    { id: "saturn",  name: "Saturn",  size: 50, grad: "radial-gradient(circle at 32% 30%,#fef3c7,#ca8a04 65%,#713f12)", ring: true, playable: false },
+    { id: "uranus",  name: "Uranus",  size: 36, grad: "radial-gradient(circle at 32% 30%,#a5f3fc,#06b6d4 65%,#164e63)", playable: false },
+    { id: "neptune", name: "Neptune", size: 35, grad: "radial-gradient(circle at 32% 30%,#60a5fa,#1d4ed8 65%,#172554)", playable: false },
+  ];
 
   class AlienLiftoffManager {
     constructor(scene) {
@@ -28,6 +39,7 @@
       this.countdown = 5.0;
       this.ship = null;
       this.savedPos = null;
+      this.solarGroup = null;
       this.earthMesh = null;
       this.atmoMesh = null;
       this.marsMesh = null;
@@ -38,23 +50,6 @@
       this._flashEl = null;
       this._mapModalEl = null;
       DS.activePlanet = DS.activePlanet || "earth";
-    }
-
-    _ensureFlashOverlay() {
-      if (this._flashEl || !global.document || !global.document.body) return this._flashEl;
-      const el = global.document.createElement("div");
-      el.id = "liftoff-blinding-flash";
-      el.style.cssText =
-        "position:fixed;inset:0;pointer-events:none;z-index:58;opacity:0;transition:opacity 0.2s ease;" +
-        "background:radial-gradient(circle,#ffffff 0%,#f5d0fe 40%,#38bdf8 78%,#090416 100%);";
-      global.document.body.appendChild(el);
-      this._flashEl = el;
-      return el;
-    }
-
-    _setFlash(op) {
-      const el = this._ensureFlashOverlay();
-      if (el) el.style.opacity = String(Math.max(0, Math.min(1, op)));
     }
 
     isMarsUnlocked() {
@@ -73,7 +68,7 @@
     }
 
     _ensureCountdownOverlay() {
-      if (this._countdownEl || !global.document) return this._countdownEl;
+      if (this._countdownEl || !global.document || !global.document.body) return this._countdownEl;
       const el = global.document.createElement("div");
       el.id = "liftoff-countdown-overlay";
       el.style.cssText =
@@ -94,15 +89,45 @@
         `<div style="font-size:18px;font-weight:700;color:#67e8f9;margin-top:8px;">${subText || ""}</div>`;
     }
 
+    _ensureFlashOverlay() {
+      if (this._flashEl || !global.document || !global.document.body) return this._flashEl;
+      const el = global.document.createElement("div");
+      el.id = "liftoff-blinding-flash";
+      el.style.cssText =
+        "position:fixed;inset:0;pointer-events:none;z-index:58;opacity:0;transition:opacity 0.2s ease;" +
+        "background:radial-gradient(circle,#ffffff 0%,#f5d0fe 40%,#38bdf8 78%,#090416 100%);";
+      global.document.body.appendChild(el);
+      this._flashEl = el;
+      return el;
+    }
+
+    _setFlash(op) {
+      const el = this._ensureFlashOverlay();
+      if (el) el.style.opacity = String(Math.max(0, Math.min(1, op)));
+    }
+
     _buildSpaceBodies(view3d) {
-      if (this.earthMesh) return;
+      if (this.solarGroup) return;
       const THREE = global.THREE;
+      const sg = new THREE.Group();
+      sg.visible = false;
+      this.group.add(sg);
+      this.solarGroup = sg;
+
+      // Blazing Sun in the center of the 3D Solar System
+      const sun = new THREE.Mesh(
+        new THREE.SphereGeometry(52, 28, 20),
+        new THREE.MeshBasicMaterial({ color: 0xfde047, fog: false })
+      );
+      sun.position.set(-280, 0, -260);
+      sg.add(sun);
+
+      // Textured 3D Planet Earth Globe
       let earthMat;
       const rw = DS.REAL_WORLD_BIOME;
       if (DS.buildHighDetailEarthCanvas && rw && THREE.CanvasTexture && global.document) {
         rw._ensureBaked();
-        const canvas = DS.buildHighDetailEarthCanvas(rw);
-        const tex = new THREE.CanvasTexture(canvas);
+        const tex = new THREE.CanvasTexture(DS.buildHighDetailEarthCanvas(rw));
         tex.needsUpdate = true;
         const isWasteland = Boolean(view3d && view3d.nukes && view3d.nukes.nukedZones && view3d.nukes.nukedZones.some((z) => z && z.radiusDeg >= 300));
         earthMat = new THREE.MeshBasicMaterial({ map: tex, color: isWasteland ? 0xa3b899 : 0xffffff, fog: false });
@@ -110,28 +135,56 @@
         earthMat = new THREE.MeshBasicMaterial({ color: 0x2563eb, fog: false });
       }
 
-      this.earthMesh = new THREE.Mesh(new THREE.SphereGeometry(180, 48, 32), earthMat);
-      this.earthMesh.visible = false;
-      this.group.add(this.earthMesh);
+      const defs = [
+        { name: "mercury", r: 9,  orbit: 95,  ang: 0.4,  col: 0xa8a29e },
+        { name: "venus",   r: 14, orbit: 145, ang: 1.0,  col: 0xf59e0b },
+        { name: "earth",   r: 22, orbit: 210, ang: 0.25, mat: earthMat },
+        { name: "mars",    r: 16, orbit: 275, ang: -0.25, col: 0xd9532f },
+        { name: "jupiter", r: 38, orbit: 365, ang: -0.7, col: 0xfb923c },
+        { name: "saturn",  r: 32, orbit: 455, ang: 0.65, col: 0xeab308, ring: true },
+        { name: "uranus",  r: 22, orbit: 535, ang: -0.45, col: 0x22d3ee },
+        { name: "neptune", r: 21, orbit: 610, ang: 0.15, col: 0x3b82f6 },
+      ];
+      for (const d of defs) {
+        const orbitRing = new THREE.Mesh(
+          new THREE.TorusGeometry(d.orbit, 0.7, 6, 64),
+          new THREE.MeshBasicMaterial({ color: 0x475569, transparent: true, opacity: 0.42, fog: false })
+        );
+        orbitRing.rotation.x = Math.PI / 2;
+        orbitRing.position.copy(sun.position);
+        sg.add(orbitRing);
 
-      this.atmoMesh = new THREE.Mesh(
-        new THREE.SphereGeometry(188, 36, 24),
-        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.22, side: THREE.BackSide, fog: false })
-      );
-      this.atmoMesh.visible = false;
-      this.group.add(this.atmoMesh);
+        const m = new THREE.Mesh(
+          new THREE.SphereGeometry(d.r, 28, 20),
+          d.mat || new THREE.MeshBasicMaterial({ color: d.col, fog: false })
+        );
+        m.position.set(sun.position.x + Math.cos(d.ang) * d.orbit, sun.position.y, sun.position.z + Math.sin(d.ang) * d.orbit);
+        sg.add(m);
 
-      this.marsMesh = new THREE.Mesh(
-        new THREE.SphereGeometry(28, 24, 16),
-        new THREE.MeshBasicMaterial({ color: 0xd9532f, fog: false })
-      );
-      this.marsMesh.visible = false;
-      this.group.add(this.marsMesh);
+        if (d.name === "earth") {
+          this.earthMesh = m;
+          this.atmoMesh = new THREE.Mesh(
+            new THREE.SphereGeometry(d.r + 2.5, 24, 16),
+            new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.28, side: THREE.BackSide, fog: false })
+          );
+          this.atmoMesh.position.copy(m.position);
+          sg.add(this.atmoMesh);
+        } else if (d.name === "mars") {
+          this.marsMesh = m;
+        } else if (d.ring) {
+          const satRing = new THREE.Mesh(
+            new THREE.RingGeometry(d.r * 1.35, d.r * 2.15, 36),
+            new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.65, side: THREE.DoubleSide, fog: false })
+          );
+          satRing.rotation.x = Math.PI * 0.42;
+          satRing.position.copy(m.position);
+          sg.add(satRing);
+        }
+      }
     }
 
     startLiftoff(view3d) {
       if (this.active || !view3d) return false;
-      // After Mars is already unlocked, pressing C immediately opens the Solar System Map!
       if (this.isMarsUnlocked()) {
         this.openSolarSystemMap(view3d, false);
         return true;
@@ -147,6 +200,8 @@
       ac.onGround = false;
       ac.speed = 0;
       ac.speedFrozen = false;
+      ac.pitch = 0;
+      ac.roll = 0;
       this._buildSpaceBodies(view3d);
 
       if (DS.alienSupernova && DS.alienSupernova._ensureNebulaDome) {
@@ -159,11 +214,7 @@
     openSolarSystemMap(view3d, isFirstUnlock) {
       if (view3d && view3d.setPauseReason) view3d.setPauseReason("solar_map", true);
       if (!global.document || !global.document.body || !global.document.getElementById) {
-        // Headless Node test sandbox
-        if (isFirstUnlock) {
-          this._markMarsUnlocked();
-          this.travelToPlanet("mars", view3d);
-        }
+        if (isFirstUnlock) this._markMarsUnlocked();
         return;
       }
       if (this._mapModalEl) this._mapModalEl.remove();
@@ -171,22 +222,34 @@
       modal.id = "solar-system-modal";
       modal.style.cssText =
         "position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;" +
-        "background:radial-gradient(circle at center,#11102a 0%,#03020a 100%);color:#f8fafc;font-family:system-ui,sans-serif;";
+        "background:radial-gradient(circle at 12% 50%,#2e1065 0%,#09061a 48%,#020108 100%);color:#f8fafc;font-family:system-ui,sans-serif;";
 
       const marsUnlocked = this.isMarsUnlocked() && !isFirstUnlock;
+      const planetsHtml = SOLAR_PLANETS.map((pl) => {
+        const unlocked = pl.id === "earth" || (pl.id === "mars" && marsUnlocked);
+        const cur = DS.activePlanet === pl.id;
+        const ringHtml = pl.ring
+          ? `<div style="position:absolute;left:-22%;top:38%;width:144%;height:24%;border-radius:50%;border:3px solid rgba(253,230,138,0.75);transform:rotate(-18deg);pointer-events:none;"></div>`
+          : "";
+        return (
+          `<button id="btn-planet-${pl.id}" type="button" style="background:none;border:none;color:#f8fafc;display:flex;flex-direction:column;align-items:center;cursor:${unlocked ? "pointer" : "default"};opacity:${unlocked || pl.id === "mars" ? "1" : "0.52"};transition:transform 0.35s ease;">` +
+          `<div id="orb-${pl.id}" style="position:relative;width:${pl.size}px;height:${pl.size}px;border-radius:50%;background:${pl.grad};box-shadow:inset -6px -6px 14px rgba(0,0,0,0.65),0 0 ${unlocked ? "22px" : "8px"} ${pl.id === "earth" ? "#38bdf8" : pl.id === "mars" ? "#f97316" : "rgba(255,255,255,0.2)"};">${ringHtml}</div>` +
+          `<div style="font-size:13px;font-weight:800;margin-top:8px;">${pl.name}</div>` +
+          `<div id="status-${pl.id}" style="font-size:11px;font-weight:700;color:${unlocked ? "#4ade80" : "#94a3b8"};">${unlocked ? (cur ? "★ HERE" : "✓ UNLOCKED") : "🔒 LOCKED"}</div>` +
+          `</button>`
+        );
+      }).join("");
+
       modal.innerHTML =
-        `<div style="max-width:680px;width:92%;padding:28px;border-radius:18px;background:rgba(15,23,42,0.92);border:1px solid rgba(192,38,211,0.55);text-align:center;box-shadow:0 0 60px rgba(192,38,211,0.35);">` +
-        `<div style="font-size:13px;letter-spacing:2px;color:#67e8f9;font-weight:700;">SOLAR SYSTEM NAVIGATION</div>` +
-        `<h2 style="margin:8px 0 22px;font-size:28px;">🌌 Choose Your Planet</h2>` +
-        `<div style="display:flex;gap:22px;justify-content:center;flex-wrap:wrap;margin-bottom:22px;">` +
-        `<button id="btn-planet-earth" type="button" style="flex:1;min-width:210px;padding:22px;border-radius:14px;cursor:pointer;background:rgba(30,58,138,0.45);border:2px solid #38bdf8;color:#f8fafc;">` +
-        `<div style="font-size:52px;">🌍</div><div style="font-size:20px;font-weight:800;margin-top:8px;">EARTH</div>` +
-        `<div style="font-size:13px;color:#4ade80;margin-top:4px;">✓ UNLOCKED${DS.activePlanet === "earth" ? " · CURRENT" : ""}</div></button>` +
-        `<button id="btn-planet-mars" type="button" style="flex:1;min-width:210px;padding:22px;border-radius:14px;cursor:${marsUnlocked ? "pointer" : "default"};background:rgba(124,45,18,0.45);border:2px solid ${marsUnlocked ? "#f97316" : "#64748b"};color:#f8fafc;transition:all 0.5s ease;">` +
-        `<div style="font-size:52px;">🔴</div><div style="font-size:20px;font-weight:800;margin-top:8px;">MARS</div>` +
-        `<div id="mars-lock-status" style="font-size:13px;color:${marsUnlocked ? "#4ade80" : "#f87171"};margin-top:4px;">${marsUnlocked ? `✓ UNLOCKED${DS.activePlanet === "mars" ? " · CURRENT" : ""}` : "🔒 LOCKED"}</div></button>` +
+        `<div style="max-width:960px;width:95%;padding:28px 22px;border-radius:20px;background:rgba(9,11,26,0.92);border:1px solid rgba(192,38,211,0.5);text-align:center;box-shadow:0 0 70px rgba(192,38,211,0.3);">` +
+        `<div style="font-size:12px;letter-spacing:2.5px;color:#67e8f9;font-weight:800;">SOLAR SYSTEM MAP</div>` +
+        `<h2 style="margin:6px 0 22px;font-size:26px;">🌌 Interplanetary Navigation</h2>` +
+        `<div style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:24px 16px;border-radius:16px;background:radial-gradient(circle at 0% 50%,rgba(253,224,71,0.28),transparent 32%);overflow-x:auto;">` +
+        `<div style="min-width:68px;height:68px;border-radius:50%;background:radial-gradient(circle,#fffbeb 15%,#fde047 50%,#ea580c 100%);box-shadow:0 0 42px #f59e0b;flex-shrink:0;" title="Sun"></div>` +
+        planetsHtml +
         `</div>` +
-        `${isFirstUnlock ? `<div id="solar-unlock-msg" style="color:#f0abfc;font-weight:700;font-size:15px;">⚡ Decrypting Mars Orbital Coordinates...</div>` : `<button id="btn-solar-close" type="button" class="btn btn-secondary btn-small">✕ Close</button>`}` +
+        `<div id="solar-unlock-msg" style="margin-top:18px;font-size:15px;font-weight:700;color:#f0abfc;">${isFirstUnlock ? "⚡ Mars Surface Reached — Unlocking Mars on Solar System Map..." : "Click any unlocked planet to travel there!"}</div>` +
+        `${isFirstUnlock ? "" : `<button id="btn-solar-close" type="button" class="btn btn-secondary btn-small" style="margin-top:14px;">✕ Close</button>`}` +
         `</div>`;
 
       global.document.body.appendChild(modal);
@@ -198,26 +261,22 @@
       };
 
       if (isFirstUnlock) {
-        // Animated Mars Unlock sequence -> automatically lands on Mars!
         setTimeout(() => {
-          const st = global.document.getElementById("mars-lock-status");
-          const btnM = global.document.getElementById("btn-planet-mars");
-          const msg = global.document.getElementById("solar-unlock-msg");
           this._markMarsUnlocked();
+          const st = global.document.getElementById("status-mars");
+          const orb = global.document.getElementById("orb-mars");
+          const msg = global.document.getElementById("solar-unlock-msg");
           if (st) { st.textContent = "✨ UNLOCKED! ✨"; st.style.color = "#4ade80"; }
-          if (btnM) { btnM.style.borderColor = "#4ade80"; btnM.style.boxShadow = "0 0 36px rgba(74,222,128,0.85)"; btnM.style.transform = "scale(1.06)"; }
-          if (msg) msg.textContent = "🚀 MARS UNLOCKED! Descending to Martian surface...";
-        }, 1100);
-        setTimeout(() => {
-          closeMap();
-          this.travelToPlanet("mars", view3d);
-        }, 2700);
+          if (orb) { orb.style.boxShadow = "0 0 40px #4ade80, 0 0 18px #f97316"; orb.style.transform = "scale(1.28)"; }
+          if (msg) msg.textContent = "🔴 MARS UNLOCKED! Welcome to the Red Planet!";
+        }, 1200);
+        setTimeout(() => closeMap(), 3000);
       } else {
         const bEarth = global.document.getElementById("btn-planet-earth");
         const bMars = global.document.getElementById("btn-planet-mars");
         const bClose = global.document.getElementById("btn-solar-close");
         if (bEarth) bEarth.addEventListener("click", () => { closeMap(); this.travelToPlanet("earth", view3d); });
-        if (bMars) bMars.addEventListener("click", () => { closeMap(); this.travelToPlanet("mars", view3d); });
+        if (bMars && marsUnlocked) bMars.addEventListener("click", () => { closeMap(); this.travelToPlanet("mars", view3d); });
         if (bClose) bClose.addEventListener("click", closeMap);
       }
     }
@@ -227,9 +286,7 @@
       this.phase = "idle";
       this._setCountdownText(null);
       this._setFlash(0);
-      if (this.earthMesh) this.earthMesh.visible = false;
-      if (this.atmoMesh) this.atmoMesh.visible = false;
-      if (this.marsMesh) this.marsMesh.visible = false;
+      if (this.solarGroup) this.solarGroup.visible = false;
       for (const r of this.rings) this.group.remove(r.mesh);
       this.rings.length = 0;
 
@@ -238,7 +295,6 @@
       if (view3d.terrainGroup) view3d.terrainGroup.visible = true;
 
       const onMars = planet === "mars";
-      // Toggle Earth-only systems cleanly off on Mars (pure red Martian terrain for now!)
       if (view3d.warZones && view3d.warZones.setEnabled) view3d.warZones.setEnabled(!onMars);
       if (view3d.cities && view3d.cities.group) view3d.cities.group.visible = !onMars;
       if (view3d.landmarks && view3d.landmarks.group) view3d.landmarks.group.visible = !onMars;
@@ -254,9 +310,9 @@
 
       const biome = onMars ? (DS.MARS_BIOME || DS.DESERT_BIOME) : DS.REAL_WORLD_BIOME;
       if (biome && DS.Terrain3D && view3d.render) {
-        const t3d = new DS.Terrain3D(biome, 65, 1.0);
-        t3d.generate(0.55);
-        view3d.render(t3d, null, { smooth: true, infinite: true });
+        // Exact Terrain3D signature: (size, biome, roughness, scale, offset, heightMap)
+        const t3d = new DS.Terrain3D(65, biome, 0.62, 1.0, [0, 0, 0], null);
+        view3d.render(t3d, null, { smooth: true, smoothPasses: 0, infinite: true });
       }
       if (onMars && view3d.scene && view3d.scene.background && view3d.scene.background.setHex) {
         view3d.scene.background.setHex(0x6b2c1a); // Dusty rusty Martian sky
@@ -274,7 +330,7 @@
         view3d.warZones.onWarAlert({
           type: "end",
           text: onMars
-            ? "🔴 LANDED ON MARS! Pure Martian terrain unlocked — press C anytime for the Solar System Map!"
+            ? "🔴 LANDED ON MARS! Pure Martian terrain — press C anytime to open the Solar System Map!"
             : "🌍 RETURNED TO EARTH! Press C anytime in your Alien Spaceship for the Solar System Map!",
         });
       }
@@ -297,7 +353,6 @@
       const ac = this.ship;
       const p = ac.root.position;
 
-      // Animate pulsing antimatter exhaust rings
       for (let i = this.rings.length - 1; i >= 0; i--) {
         const r = this.rings[i];
         r.life -= dt;
@@ -308,107 +363,88 @@
       }
 
       if (this.phase === "countdown") {
-        // 5... 4... 3... 2... 1... — slow spin at 5, accelerating to ferocious hyperdrive spin at 1 + camera shake!
+        // Classic UFO spin: saucer stays level (pitch=0, roll=0) and spins slowly at 5 -> super fast at 1!
         this.countdown -= dt;
         const progress = Math.max(0, Math.min(1, (5.0 - this.countdown) / 5.0));
-        const spinRate = 1.0 + progress * progress * 28.0;
-        ac.yaw += spinRate * dt;
-        if (Math.random() < dt * (4 + progress * 16)) this._spawnExhaustRing(p.x, p.y - 1.5, p.z);
+        ac.yaw += (1.2 + progress * progress * 34.0) * dt;
+        ac.pitch = 0;
+        ac.roll = 0;
+        if (Math.random() < dt * (4 + progress * 16)) this._spawnExhaustRing(p.x, p.y - 1.2, p.z);
         const sec = Math.max(1, Math.ceil(this.countdown));
-        const subs = {
-          5: "🟣 IGNITING ANTIMATTER CORE...",
-          4: "⚡ RELEASING PLANETARY GRAVITY LOCK...",
-          3: "🌀 HYPERDRIVE SPIN-UP ACCELERATING...",
-          2: "🔥 ESCAPE VELOCITY CHARGED...",
-          1: "🚀 BRACE FOR INTERPLANETARY LIFTOFF!",
-        };
+        const subs = { 5: "🟣 IGNITING ANTIMATTER CORE...", 4: "⚡ RELEASING GRAVITY LOCK...", 3: "🛸 UFO HYPERDRIVE SPIN-UP...", 2: "🔥 ESCAPE VELOCITY CHARGED...", 1: "🚀 BRACE FOR LIFTOFF!" };
         this._setCountdownText(String(sec), subs[sec] || "🚀 LIFTOFF!");
         if (progress > 0.72) this._setFlash((progress - 0.72) * 1.4);
         if (this.countdown <= 0) {
           this.phase = "launch";
           this.elapsed = 0;
-          this._setFlash(1.0); // Blinding white-violet-cyan ignition flash!
+          this._setFlash(1.0);
           this._setCountdownText("LIFTOFF!", "🌌 BREAKING EARTH'S ATMOSPHERE...");
         }
       } else if (this.phase === "launch" || this.phase === "nebula") {
-        // Lingering 2.8-second blinding Antimatter Flash that slowly blooms away into the 3D Butterfly Nebula!
-        if (this.elapsed < 2.8) {
-          const fade = Math.max(0, 1 - Math.max(0, this.elapsed - 0.8) / 2.0);
-          this._setFlash(fade);
-        } else {
-          this._setFlash(0);
-          if (this.elapsed > 3.2) this._setCountdownText(null);
-        }
-        if (Math.random() < dt * 14) this._spawnExhaustRing(p.x, p.y - 2.2, p.z);
+        if (this.elapsed < 2.8) this._setFlash(Math.max(0, 1 - Math.max(0, this.elapsed - 0.8) / 2.0));
+        else { this._setFlash(0); if (this.elapsed > 3.2) this._setCountdownText(null); }
+        if (Math.random() < dt * 14) this._spawnExhaustRing(p.x, p.y - 2.0, p.z);
+        ac.pitch = 0; // Stay level like a true UFO ascending vertically!
+        ac.roll = 0;
         if (this.elapsed < 3.6) {
           p.y += (14 + this.elapsed * 14) * dt;
-          ac.pitch = -0.38 * Math.min(1, this.elapsed / 1.5);
-          ac.yaw += 16.0 * dt;
+          ac.yaw += 26.0 * dt;
         } else if (this.elapsed < 9.5) {
-          // 6 full dramatic seconds soaring straight THROUGH the glowing 3D Butterfly Nebula!
           this.phase = "nebula";
           p.y += 46 * dt;
-          ac.pitch = -0.45;
-          ac.yaw += 7.5 * dt;
+          ac.yaw += 18.0 * dt;
           if (this.elapsed > 8.6) this._setFlash((this.elapsed - 8.6) * 0.95);
         } else {
           this.phase = "space_orbit";
           this._setFlash(0.85);
           if (view3d.terrainGroup) view3d.terrainGroup.visible = false;
-          if (this.earthMesh) this.earthMesh.visible = true;
-          if (this.atmoMesh) this.atmoMesh.visible = true;
-          if (this.marsMesh) this.marsMesh.visible = true;
-          this._setCountdownText("DEEP SPACE", "🌍 EARTH LEFT BEHIND · 🔴 APPROACHING MARS ORBIT...");
+          if (this.solarGroup) {
+            this.solarGroup.visible = true;
+            this.solarGroup.position.set(p.x, p.y - 60, p.z);
+          }
+          this._setCountdownText("THE SOLAR SYSTEM", "🌍 EARTH LEFT BEHIND · 🔴 APPROACHING MARS...");
         }
       } else if (this.phase === "space_orbit") {
         const tSpace = this.elapsed - 9.5;
         this._setFlash(Math.max(0, 0.85 - tSpace * 0.7));
         if (tSpace > 3.5) this._setCountdownText(null);
-        p.y += Math.max(5, 34 * Math.exp(-tSpace * 0.22)) * dt;
-        ac.pitch = -0.15;
-        ac.yaw += dt * 1.1;
+        ac.yaw += dt * 8.0;
+        if (this.earthMesh) this.earthMesh.rotation.y += dt * 0.25;
+        if (this.marsMesh) this.marsMesh.rotation.y += dt * 0.2;
 
-        const earthDrop = 230 + Math.min(420, tSpace * 44);
-        if (this.earthMesh) {
-          this.earthMesh.position.set(p.x, p.y - earthDrop, p.z + 115);
-          this.earthMesh.rotation.y += dt * 0.08;
-        }
-        if (this.atmoMesh && this.earthMesh) this.atmoMesh.position.copy(this.earthMesh.position);
-        if (this.marsMesh) {
-          this.marsMesh.position.set(p.x + 140, p.y + 90, p.z - Math.max(110, 520 - tSpace * 46));
-          this.marsMesh.rotation.y += dt * 0.14;
-        }
-        // Full 8.5s in awe-inspiring Deep Space admiring the whole 3D Earth before opening Solar System Map!
+        // Land on Mars FIRST, then open the 8-Planet Solar System Map to play the Mars Unlock animation!
         if (tSpace >= 8.5) {
           this.phase = "map_unlock";
-          this._setFlash(0);
-          this._setCountdownText(null);
+          this.travelToPlanet("mars", view3d);
           this.openSolarSystemMap(view3d, true);
+          return;
         }
       }
 
       ac.root.rotation.y = ac.yaw;
-      if (ac.body) ac.body.rotation.x = ac.pitch;
+      if (ac.body) { ac.body.rotation.x = ac.pitch; ac.body.rotation.z = ac.roll; }
 
       if (view3d.camera) {
         const shake = this.phase === "countdown" ? Math.max(0, (5 - this.countdown) / 5) * 0.85 : this.phase === "launch" ? 0.65 : 0;
         const sx = shake ? (Math.random() - 0.5) * shake : 0;
         const sy = shake ? (Math.random() - 0.5) * shake : 0;
-        if (this.phase === "space_orbit" && this.earthMesh) {
-          view3d.camera.position.set(p.x + 22, p.y + 16, p.z - 34);
-          view3d.camera.lookAt(p.x, p.y - 42, p.z + 38);
+        if (this.phase === "space_orbit" && this.solarGroup) {
+          // Grand wide-angle camera angle showing the FULL 3D SOLAR SYSTEM in deep space!
+          const tSpace = this.elapsed - 9.5;
+          view3d.camera.position.set(p.x + 120 + tSpace * 18, p.y + 190 + tSpace * 14, p.z + 360 + tSpace * 16);
+          view3d.camera.lookAt(p.x - 140, p.y - 60, p.z - 160);
         } else {
           const camAng = this.elapsed * 0.35;
           view3d.camera.position.set(p.x - Math.sin(camAng) * 20 + sx, p.y + 8 + sy, p.z - Math.cos(camAng) * 20);
-          view3d.camera.lookAt(p.x, p.y + 3, p.z);
+          view3d.camera.lookAt(p.x, p.y + 2, p.z);
         }
       }
     }
 
     getHudRows() {
       if (!this.active) return [];
-      const txt = this.phase === "countdown" ? `🚀 LIFTOFF IN ${Math.max(1, Math.ceil(this.countdown))}...` : "🌌 TRAVELING TO MARS...";
-      return [`<div class="timer-pill timer-drop" style="background:linear-gradient(90deg,rgba(192,38,211,0.8),rgba(34,211,238,0.75));"><span>${txt}</span><span class="timer-clock">🚀</span></div>`];
+      const txt = this.phase === "countdown" ? `🛸 LIFTOFF IN ${Math.max(1, Math.ceil(this.countdown))}...` : "🌌 TRAVELING ACROSS THE SOLAR SYSTEM...";
+      return [`<div class="timer-pill timer-drop" style="background:linear-gradient(90deg,rgba(192,38,211,0.8),rgba(34,211,238,0.75));"><span>${txt}</span><span class="timer-clock">🛸</span></div>`];
     }
   }
 
