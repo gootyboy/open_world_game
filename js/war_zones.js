@@ -12,6 +12,8 @@
   "use strict";
 
   const DS = (global.DiamondSquare = global.DiamondSquare || {});
+  const PEACE_KEY = "open_world_game_world_peace_v1";
+  DS.worldPeace = { isActive() { try { return Boolean(global.localStorage && global.localStorage.getItem(PEACE_KEY) === "1"); } catch (_) { return false; } }, activate(v) { try { if (global.localStorage) global.localStorage.setItem(PEACE_KEY, "1"); } catch (_) {} if (v && v.warZones) { v.warZones.clearAll(); if (v.warZones.onWarAlert) v.warZones.onWarAlert({ type: "end", text: "🕊️ WORLD PEACE ACHIEVED! All wars on Earth have ended forever!" }); } } };
 
   const WAR_DURATION_MS = 5 * 60 * 1000; // 5 real-life minutes
   const MAX_SIMULTANEOUS_WARS = 3;
@@ -709,7 +711,7 @@
 
     update(dt, focus, view3d) {
       if (!this.enabled || !focus || !view3d) return;
-      const warPaused = Boolean(DS.bossManager && DS.bossManager.alien && DS.bossManager.alien.isWarPaused());
+      const warPaused = Boolean((DS.worldPeace && DS.worldPeace.isActive()) || (DS.bossManager && DS.bossManager.alien && DS.bossManager.alien.isWarPaused()));
       this._time += dt;
       if (this._hitCooldown > 0) this._hitCooldown -= dt;
       const nowMs = Date.now();

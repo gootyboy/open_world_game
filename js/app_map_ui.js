@@ -370,13 +370,15 @@
     if (dom.btnFullmapPick) dom.btnFullmapPick.addEventListener("click", () => setFullmapPickMode(!fullmapPickMode));
     if (dom.btnFullmapDirections) dom.btnFullmapDirections.addEventListener("click", () => setFullmapDirectionsMode(!fullmapDirectionsMode));
     function syncWarButtons() {
-      const wwActive = Boolean(view3d.warZones && view3d.warZones.hasFullWorldWar && view3d.warZones.hasFullWorldWar());
+      const peace = Boolean(DS.worldPeace && DS.worldPeace.isActive());
+      const wwActive = peace || Boolean(view3d.warZones && view3d.warZones.hasFullWorldWar && view3d.warZones.hasFullWorldWar());
       if (wwActive && fullmapWarMode) setFullmapWarMode(false);
       for (const btn of [dom.btnFullmapWW, dom.btnFullmapWar]) {
         if (!btn) continue;
         btn.disabled = wwActive;
         btn.style.opacity = wwActive ? "0.45" : "";
         btn.style.cursor = wwActive ? "not-allowed" : "";
+        if (peace) btn.title = "🕊️ World Peace Active — Wars are prohibited on Earth";
       }
     }
 

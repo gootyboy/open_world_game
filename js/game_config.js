@@ -123,6 +123,7 @@
       { kind: "restore_nuke", label: "Restore Small Nuclear Wasteland (Land & Water Only — Not Places)", category: "Restoration", icon: "🌿", price: 15000 },
       { kind: "restore_mega_nuke", label: "Restore Tsar Mega-Wasteland (Land & Water Only — Not Places)", category: "Restoration", icon: "🌍", price: 60000 },
       { kind: "restore_earth", label: "Restore Entire Earth (Cleanse Planetary Supernova Wasteland & Rebuild All Places!)", category: "Restoration", icon: "🌎", price: 250000 },
+      { kind: "world_peace", label: "World Peace (Ends All Wars on Earth Forever — Prohibits Starting Any More Wars)", category: "Restoration", icon: "🕊️", price: 100000 },
     ],
   };
 

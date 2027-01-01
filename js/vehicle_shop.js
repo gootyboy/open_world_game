@@ -34,7 +34,10 @@
           return Boolean(DS.bossProgress && DS.bossProgress.isLv3Defeated && DS.bossProgress.isLv3Defeated());
         }
         if (it.kind === "restore_earth") {
-          return Boolean(DS.alienSupernova && DS.alienSupernova.nebulaActive && !(DS.alienSupernova.isEarthRestored && DS.alienSupernova.isEarthRestored()));
+          return Boolean(DS.activePlanet !== "mars" && DS.alienSupernova && DS.alienSupernova.nebulaActive && !(DS.alienSupernova.isEarthRestored && DS.alienSupernova.isEarthRestored()));
+        }
+        if (it.kind === "world_peace") {
+          return Boolean(DS.activePlanet !== "mars" && !(DS.worldPeace && DS.worldPeace.isActive()));
         }
         return true;
       });
@@ -60,6 +63,11 @@
       }
       const spent = DS.coins.spend(item.price, `Bought ${item.label}`);
       if (!spent) return { ok: false, reason: "Insufficient coins" };
+      if (kind === "world_peace" && DS.worldPeace) {
+        DS.worldPeace.activate(this._view3d);
+        this.render();
+        return { ok: true, item };
+      }
       DS.inventory.add(item.kind, item.label);
       this.render();
       return { ok: true, item };
