@@ -183,16 +183,20 @@
       }
     }
 
-    startLiftoff(view3d) {
+    startLiftoff(view3d, targetPlanet = null) {
       if (this.active || !view3d) return false;
-      if (this.isMarsUnlocked()) {
+      if (!targetPlanet && this.isMarsUnlocked()) {
         this.openSolarSystemMap(view3d, false);
         return true;
       }
-      if (!view3d._activeAircraft) return false;
+      if (!view3d._activeAircraft) {
+        if (targetPlanet) this.travelToPlanet(targetPlanet, view3d);
+        return true;
+      }
       const ac = view3d._activeAircraft;
       this.active = true;
       this.phase = "countdown";
+      this.targetPlanet = targetPlanet || "mars";
       this.elapsed = 0;
       this.countdown = 5.0;
       this.ship = ac;
@@ -276,7 +280,7 @@
         const bMars = global.document.getElementById("btn-planet-mars");
         const bClose = global.document.getElementById("btn-solar-close");
         if (bEarth) bEarth.addEventListener("click", () => { closeMap(); this.travelToPlanet("earth", view3d); });
-        if (bMars && marsUnlocked) bMars.addEventListener("click", () => { closeMap(); this.travelToPlanet("mars", view3d); });
+        if (bMars && marsUnlocked) bMars.addEventListener("click", () => { closeMap(); if (DS.activePlanet !== "mars") this.startLiftoff(view3d, "mars"); });
         if (bClose) bClose.addEventListener("click", closeMap);
       }
     }
@@ -412,11 +416,12 @@
         if (this.earthMesh) this.earthMesh.rotation.y += dt * 0.25;
         if (this.marsMesh) this.marsMesh.rotation.y += dt * 0.2;
 
-        // Land on Mars FIRST, then open the 8-Planet Solar System Map to play the Mars Unlock animation!
+        // Land on Mars FIRST, then open the 8-Planet Solar System Map if this was the first unlock!
         if (tSpace >= 8.5) {
+          const firstUnlock = !this.isMarsUnlocked();
           this.phase = "map_unlock";
-          this.travelToPlanet("mars", view3d);
-          this.openSolarSystemMap(view3d, true);
+          this.travelToPlanet(this.targetPlanet || "mars", view3d);
+          if (firstUnlock) this.openSolarSystemMap(view3d, true);
           return;
         }
       }
