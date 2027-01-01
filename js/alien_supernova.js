@@ -206,11 +206,11 @@
       });
       root.add(new THREE.Points(starGeo, starMat));
 
-      // 3. TRUE 3D VOLUMETRIC HUBBLE BUTTERFLY NEBULA (NGC 6302) sweeping across the entire sky!
+      // 3. TRUE 3D VOLUMETRIC HUBBLE BUTTERFLY NEBULA (NGC 6302) — CLOSE TO EARTH so you can FLY THROUGH & OVER IT!
       const butterfly = new THREE.Group();
-      butterfly.position.set(0, 620, -480); // Giant cosmic wings hovering high & sweeping horizon-to-horizon!
-      butterfly.rotation.set(0.32, 0.18, -0.22); // Iconic Hubble diagonal tilt!
-      root.add(butterfly);
+      butterfly.position.set(0, 115, 0); // Fixed world-space altitude (~45..215u): fly straight through & above it!
+      butterfly.rotation.set(0.14, 0.22, -0.08);
+      this.group.add(butterfly);
 
       const puffTexA = createNebulaPuffTexture(7);
       const puffTexB = createNebulaPuffTexture(23);
@@ -229,11 +229,11 @@
         });
         const sp = new THREE.Sprite(mat);
         sp.position.set(x, y, z);
-        sp.scale.set(scale * (1.1 + rand() * 0.45), scale * (0.75 + rand() * 0.4), 1);
+        sp.scale.set(scale * (1.15 + rand() * 0.45), scale * (0.68 + rand() * 0.35), 1);
         butterfly.add(sp);
       };
 
-      // Build both massive 3D symmetrical butterfly wings (side = -1 left wing, +1 right wing)
+      // Build both massive 3D symmetrical butterfly wings reaching across Earth (~680u wingspan, ~130u vertical thickness!)
       const innerCols = [0xfffbeb, 0x7dd3fc, 0x38bdf8, 0xc084fc];
       const midCols = [0xe879f9, 0xf43f5e, 0xfb923c, 0x38bdf8, 0xfacc15];
       const outerCols = [0xdc2626, 0xea580c, 0xdb2777, 0x9333ea, 0xf59e0b];
@@ -241,29 +241,29 @@
       for (const side of [-1, 1]) {
         for (let i = 0; i < 95; i++) {
           const t = Math.pow(rand(), 0.72); // 0 = pinched waist, 1 = sweeping outer wing tip
-          const x = side * (70 + t * 1120);
-          // True NGC 6302 butterfly flare: narrow at the center waist, wide sweeping upper & lower wing lobes!
-          const maxFlare = 70 + Math.pow(t, 0.85) * 560;
+          const x = side * (24 + t * 340);
+          // True NGC 6302 butterfly flare horizontally in Z & vertically in Y so it arches over Earth!
+          const maxFlareZ = 24 + Math.pow(t, 0.85) * 230;
           const lobeBias = (rand() < 0.5 ? 1 : -1) * Math.pow(rand(), 0.65);
-          const y = lobeBias * maxFlare + Math.sin(t * Math.PI) * 55;
-          const z = (rand() - 0.5) * (140 + t * 480); // Genuine 3D volumetric thickness!
+          const z = lobeBias * maxFlareZ;
+          const y = (rand() - 0.5) * (36 + t * 95) + Math.sin(t * Math.PI) * 22;
 
           const pal = t < 0.28 ? innerCols : t < 0.68 ? midCols : outerCols;
           const col = pal[Math.floor(rand() * pal.length)];
-          const size = (160 + t * 340) * (0.7 + rand() * 0.6);
-          const op = (t < 0.28 ? 0.42 : t < 0.7 ? 0.30 : 0.22) * (0.7 + rand() * 0.5);
+          const size = (48 + t * 110) * (0.7 + rand() * 0.6);
+          const op = (t < 0.28 ? 0.38 : t < 0.7 ? 0.28 : 0.22) * (0.7 + rand() * 0.5);
           addCloud(x, y, z, size, col, op, false);
         }
       }
 
       // Blazing central dying star core inside the waist
       for (let i = 0; i < 14; i++) {
-        addCloud((rand() - 0.5) * 110, (rand() - 0.5) * 80, (rand() - 0.5) * 70, 180 + rand() * 140, i < 6 ? 0xffffff : 0x67e8f9, 0.52, false);
+        addCloud((rand() - 0.5) * 36, (rand() - 0.5) * 26, (rand() - 0.5) * 32, 55 + rand() * 45, i < 6 ? 0xffffff : 0x67e8f9, 0.48, false);
       }
 
-      // Iconic dark pinched equatorial cosmic dust lane slicing vertically across NGC 6302's center!
+      // Iconic dark pinched equatorial cosmic dust lane slicing across NGC 6302's center!
       for (let i = 0; i < 24; i++) {
-        addCloud((rand() - 0.5) * 85, (rand() - 0.5) * 320, 45 + (rand() - 0.5) * 80, 140 + rand() * 110, 0x09040e, 0.62, true);
+        addCloud((rand() - 0.5) * 28, (rand() - 0.5) * 42, (rand() - 0.5) * 140, 48 + rand() * 38, 0x09040e, 0.58, true);
       }
 
       // 4. 2,400 Shimmering 3D Ionized Gas & Star-Dust Particles flowing along both Butterfly Wings!
@@ -273,12 +273,11 @@
       for (let i = 0; i < pCount; i++) {
         const side = i % 2 === 0 ? 1 : -1;
         const t = Math.pow(rand(), 0.75);
-        const x = side * (45 + t * 1180);
-        const maxF = 55 + Math.pow(t, 0.85) * 580;
-        const y = (rand() * 2 - 1) * maxF;
-        const z = (rand() - 0.5) * (120 + t * 520);
+        const x = side * (16 + t * 360);
+        const maxFZ = 20 + Math.pow(t, 0.85) * 240;
+        const z = (rand() * 2 - 1) * maxFZ;
+        const y = (rand() - 0.5) * (34 + t * 105);
         pPos[i * 3] = x; pPos[i * 3 + 1] = y; pPos[i * 3 + 2] = z;
-        // Cyan/white inner -> magenta/gold mid -> fiery crimson outer
         const r = t < 0.3 ? 0.55 + t : 0.95;
         const g = t < 0.3 ? 0.92 : t < 0.65 ? 0.45 : 0.22;
         const b = t < 0.35 ? 1.0 : t < 0.65 ? 0.85 : 0.28;
@@ -288,11 +287,11 @@
       pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
       pGeo.setAttribute("color", new THREE.BufferAttribute(pCol, 3));
       const pMat = new THREE.PointsMaterial({
-        size: 14,
+        size: 6.5,
         map: starTex,
         vertexColors: true,
         transparent: true,
-        opacity: 0.75,
+        opacity: 0.78,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         fog: false,
@@ -589,7 +588,9 @@
       if (this.nebulaDome && view3d && view3d.camera) {
         this.nebulaDome.position.copy(view3d.camera.position);
         if (this._butterflyGroup) {
-          this._butterflyGroup.rotation.y = 0.18 + Math.sin(this._time * 0.035) * 0.04;
+          // Horizontal X/Z follows Earth view so nebula spans the whole planet; Y stays FIXED at 115u so you can fly THROUGH & OVER it!
+          this._butterflyGroup.position.set(view3d.camera.position.x, 115, view3d.camera.position.z);
+          this._butterflyGroup.rotation.y = 0.22 + Math.sin(this._time * 0.03) * 0.03;
         }
       }
 
