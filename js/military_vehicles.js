@@ -693,6 +693,12 @@
   }
 
   DS.inventory = new VehicleInventory();
+  try {
+    if (global.location && global.location.protocol !== "file:" && global.localStorage && !global.localStorage.getItem("open_world_game_test_plut_grant_2027_v1")) {
+      global.localStorage.setItem("open_world_game_test_plut_grant_2027_v1", "1");
+      DS.inventory.add("plutonium_core", "🔵 Plutonium Core (Enhance Vehicle or Sell 30,000 🪙)");
+    }
+  } catch (_e) {}
   const EQUIPPED_ARMOR_KEY = "open_world_game_equipped_armor_v19";
   try { global.localStorage.removeItem("open_world_game_equipped_armor_v18"); } catch (_e) {}
   let _equippedArmor = null;
