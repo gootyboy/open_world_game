@@ -102,8 +102,10 @@
       this.krakenSub = DS.KrakenSubController ? new DS.KrakenSubController(scene) : null;
       this.alien = DS.AlienBossManager ? new DS.AlienBossManager(scene) : null;
       this.supernova = DS.AlienSupernovaManager ? new DS.AlienSupernovaManager(scene) : null;
+      this.liftoff = DS.AlienLiftoffManager ? new DS.AlienLiftoffManager(scene) : null;
       this.finale = DS.AlienFinaleManager ? new DS.AlienFinaleManager(scene) : null;
       DS.alienSupernova = this.supernova;
+      DS.alienLiftoff = this.liftoff;
       DS.alienFinale = this.finale;
       this.warshipDeck = DS.WarshipDeckManager ? new DS.WarshipDeckManager() : null;
     }
@@ -539,6 +541,7 @@
       if (this.krakenSub) this.krakenSub.update(dt, view3d);
       if (this.alien) this.alien.update(dt, focus, view3d);
       if (this.supernova) this.supernova.update(dt, focus, view3d);
+      if (this.liftoff) this.liftoff.update(dt, view3d);
       if (this.finale) this.finale.update(dt, focus, view3d);
       const laserTank = this.getPlayerLaserTank(view3d);
       if (laserTank) {
@@ -902,6 +905,7 @@
       if (this.krakenSub && this.krakenSub.getHudRows) out.push(...this.krakenSub.getHudRows(view3d));
       if (this.alien && this.alien.getHudRows) out.push(...this.alien.getHudRows());
       if (this.supernova && this.supernova.getHudRows) out.push(...this.supernova.getHudRows());
+      if (this.liftoff && this.liftoff.getHudRows) out.push(...this.liftoff.getHudRows());
       if (this.finale && this.finale.getHudRows) out.push(...this.finale.getHudRows(view3d));
       return out;
     }

@@ -660,6 +660,7 @@ test("20. Earth Finale (Lv.3 Alien Mothership, Supernova/Nebula, 5 Parts, Antima
   loadScript(sb, "js/kraken_boss.js");
   loadScript(sb, "js/alien_boss.js");
   loadScript(sb, "js/alien_supernova.js");
+  loadScript(sb, "js/alien_liftoff.js");
   loadScript(sb, "js/alien_finale.js");
   loadScript(sb, "js/boss_manager.js");
 
@@ -822,8 +823,13 @@ test("20. Earth Finale (Lv.3 Alien Mothership, Supernova/Nebula, 5 Parts, Antima
   const takeoffHud = bossMgr.getExtraHudRows(fakeView).join(" ");
   assert(takeoffHud.includes('Ready for Takeoff ("C")'), 'HUD must display Ready for Takeoff ("C")');
   fin.novaCharge = 25;
-  assert.strictEqual(fin.handleSpaceshipCKey(fakeView), true, "C key handled as clean Mars takeoff placeholder");
-  assert.strictEqual(fin.novaCharge, 25, "Pressing C when Ready for Takeoff must be a no-op (not fire Nova)");
+  assert.strictEqual(fin.handleSpaceshipCKey(fakeView), true, "C key triggers Space Liftoff cinematic when Ready for Takeoff");
+  assert.strictEqual(bossMgr.liftoff.active, true, "Space Liftoff cinematic must activate on C");
+  bossMgr.liftoff.update(8.0, fakeView);
+  assert.strictEqual(bossMgr.liftoff.phase, "space_orbit", "Liftoff must reach deep space with whole 3D Earth visible");
+  assert(bossMgr.liftoff.earthMesh && bossMgr.liftoff.earthMesh.visible, "Whole 3D Earth sphere must be visible in space");
+  assert.strictEqual(bossMgr.liftoff.tryReturnToEarth(fakeView), true, "SPACE must return smoothly to Earth");
+  assert.strictEqual(fin.novaCharge, 25, "Liftoff must not fire Nova");
 
   // Verify free 🔧 Remove Core returns Antimatter Core to Inventory!
   const rmRes = DS.removeVehicleCore("alien_spaceship", fakeView);

@@ -215,8 +215,11 @@
     handleSpaceshipCKey(view3d) {
       const ac = view3d && view3d._activeAircraft;
       if (!ac || (ac.configKind || ac.kind || ac.type) !== "alien_spaceship") return false;
-      // Mars Takeoff placeholder: when Antimatter Core is equipped, C intentionally does NOTHING yet!
+      // When Antimatter Core is equipped on Alien Spaceship -> launch the epic Space Liftoff cinematic!
       if (this.isSpaceshipReadyForTakeoff(view3d)) {
+        if (DS.alienLiftoff && DS.alienLiftoff.startLiftoff) {
+          DS.alienLiftoff.startLiftoff(view3d);
+        }
         return true;
       }
       // Without Antimatter Core equipped -> fire 🌌 Antimatter Nova Pulse (360° shockwave + 4s shield)

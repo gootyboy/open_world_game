@@ -195,6 +195,7 @@
     _updateFlightMode(dt) {
       const ac = this._activeAircraft;
       if (!ac) return;
+      if (DS.alienLiftoff && DS.alienLiftoff.active) return;
 
       const keys = this._playKeys;
       const sc = ac.scale;
