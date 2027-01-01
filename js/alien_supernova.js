@@ -307,9 +307,9 @@
     _turnEarthIntoWasteland(view3d) {
       if (!view3d || !view3d.nukes || !Array.isArray(view3d.nukes.nukedZones)) return;
       const nukes = view3d.nukes;
-      const alreadyGlobal = nukes.nukedZones.some((z) => z && z.radiusDeg >= 300);
-      if (!alreadyGlobal) {
-        const zone = {
+      let zone = nukes.nukedZones.find((z) => z && z.radiusDeg >= 300);
+      if (!zone) {
+        zone = {
           id: (nukes._nextId || 1) + 1,
           lon: 0,
           lat: 0,
@@ -321,17 +321,55 @@
         DS.nukedZones = nukes.nukedZones;
         // Grant 30s post-supernova radiation grace so player can climb out & summon a vehicle safely!
         nukes._radImmuneTimer = Math.max(nukes._radImmuneTimer || 0, 30.0);
-        const rw = DS.REAL_WORLD_BIOME;
-        const span = view3d._tileSpan || 64;
-        if (view3d.chunkMap && nukes._scorchAndFlattenChunk && rw) {
-          for (const chunk of view3d.chunkMap.values()) {
-            nukes._scorchAndFlattenChunk(chunk, zone, rw, span);
-            chunk._nukeScorchedCount = nukes.nukedZones.length;
+      }
+      // 1. Flatten & scorch ALL mountains, volcanoes & terrain chunks
+      const rw = DS.REAL_WORLD_BIOME;
+      const span = view3d._tileSpan || 64;
+      if (view3d.chunkMap && nukes._scorchAndFlattenChunk && rw) {
+        for (const chunk of view3d.chunkMap.values()) {
+          nukes._scorchAndFlattenChunk(chunk, zone, rw, span);
+          chunk._nukeScorchedCount = nukes.nukedZones.length;
+        }
+      }
+      // 2. Obliterate ALL Airports, Parking Lots, Helipads & Seaports across the entire Earth!
+      if (view3d.airports && view3d.airports.destroyedHubKeys) {
+        const dh = view3d.airports.destroyedHubKeys;
+        if (DS.GLOBAL_INTL_AIRPORTS) for (const [aLon, aLat] of DS.GLOBAL_INTL_AIRPORTS) dh.add(`rw_ap_${aLon}_${aLat}_0`);
+        if (DS.GLOBAL_PARKING_LOTS) for (const [pLon, pLat] of DS.GLOBAL_PARKING_LOTS) dh.add(`rw_lot_${pLon}_${pLat}_0`);
+        if (DS.GLOBAL_HELIPADS) for (const [hLon, hLat] of DS.GLOBAL_HELIPADS) dh.add(`rw_hp_${hLon}_${hLat}_0`);
+        if (DS.GLOBAL_SEAPORTS) for (const [sLon, sLat] of DS.GLOBAL_SEAPORTS) dh.add(`rw_port_${sLon}_${sLat}_0`);
+        if (view3d.airports.airports) for (const k of [...view3d.airports.airports.keys()]) view3d.airports.destroyHubPermanently("airport", k);
+        if (view3d.airports.helipads) for (const k of [...view3d.airports.helipads.keys()]) view3d.airports.destroyHubPermanently("helipad", k);
+        if (view3d.airports.parkingLots) for (const k of [...view3d.airports.parkingLots.keys()]) view3d.airports.destroyHubPermanently("parking", k);
+        if (view3d.seaports && view3d.seaports.seaports) {
+          for (const k of [...view3d.seaports.seaports.keys()]) view3d.seaports.destroySeaportPermanently(k, view3d);
+        }
+      }
+      // 3. Obliterate ALL Cities & Iconic Landmarks across the entire Earth!
+      if (view3d.cities) {
+        if (DS.GLOBAL_CITIES && view3d.cities.destroyedCityKeys) {
+          for (const [, , cName] of DS.GLOBAL_CITIES) view3d.cities.destroyedCityKeys.add(cName);
+        }
+        if (view3d.cities.cities) {
+          for (const city of view3d.cities.cities.values()) {
+            for (const b of city.buildings) b.hp = 1;
+            view3d.cities.damageBuildingsInBlast(city.x, city.z, (city.boundRadius || 60) + 25, view3d);
           }
         }
-        if (DS.worldPersistence && DS.worldPersistence.saveFromView) {
-          DS.worldPersistence.saveFromView(view3d);
+      }
+      if (view3d.landmarks) {
+        if (DS.GLOBAL_LANDMARKS && view3d.landmarks.destroyedLandmarkKeys) {
+          for (const [id] of DS.GLOBAL_LANDMARKS) view3d.landmarks.destroyedLandmarkKeys.add(id);
         }
+        if (view3d.landmarks.landmarks) {
+          for (const lm of [...view3d.landmarks.landmarks.values()]) {
+            lm.hp = 1;
+            view3d.landmarks.damageLandmarksInBlast(lm.x, lm.z, 30, view3d);
+          }
+        }
+      }
+      if (DS.worldPersistence && DS.worldPersistence.saveFromView) {
+        DS.worldPersistence.saveFromView(view3d);
       }
     }
 
