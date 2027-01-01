@@ -29,6 +29,10 @@
 
     function redrawFullMap() {
       if (!minimap || !dom.fullmapCanvas || !dom.fullmapModal || dom.fullmapModal.classList.contains("hidden")) return;
+      if (DS.activePlanet === "mars" && DS.renderMarsMap) {
+        DS.renderMarsMap(dom.fullmapCanvas, lastWorldPos.wx, lastWorldPos.wz, lastWorldPos.yaw, false);
+        return;
+      }
       if (view3d && view3d.cities) DS._activeCities = view3d.cities;
       minimap.renderFullMap(
         dom.fullmapCanvas,
@@ -69,6 +73,11 @@
     view3d.onWorldPosUpdate = (wx, wz, yaw, tileSpan) => {
       lastWorldPos = { wx, wz, yaw, tileSpan };
       if (minimap && state.realWorld && state.appMode !== "home") {
+        if (DS.activePlanet === "mars" && DS.renderMarsMap) {
+          DS.renderMarsMap(dom.minimapCanvas, wx, wz, yaw, true);
+          if (dom.minimapLabel) dom.minimapLabel.textContent = `🔴 Mars · X:${Math.round(wx)} Z:${Math.round(wz)}`;
+          return;
+        }
         minimap.update(
           wx,
           wz,
@@ -370,7 +379,8 @@
     if (dom.btnFullmapPick) dom.btnFullmapPick.addEventListener("click", () => setFullmapPickMode(!fullmapPickMode));
     if (dom.btnFullmapDirections) dom.btnFullmapDirections.addEventListener("click", () => setFullmapDirectionsMode(!fullmapDirectionsMode));
     function syncWarButtons() {
-      const peace = Boolean(DS.worldPeace && DS.worldPeace.isActive());
+      const onMars = DS.activePlanet === "mars";
+      const peace = onMars || Boolean(DS.worldPeace && DS.worldPeace.isActive());
       const wwActive = peace || Boolean(view3d.warZones && view3d.warZones.hasFullWorldWar && view3d.warZones.hasFullWorldWar());
       if (wwActive && fullmapWarMode) setFullmapWarMode(false);
       for (const btn of [dom.btnFullmapWW, dom.btnFullmapWar]) {
@@ -378,7 +388,7 @@
         btn.disabled = wwActive;
         btn.style.opacity = wwActive ? "0.45" : "";
         btn.style.cursor = wwActive ? "not-allowed" : "";
-        if (peace) btn.title = "🕊️ World Peace Active — Wars are prohibited on Earth";
+        if (peace) btn.title = onMars ? "🔴 No wars on Mars" : "🕊️ World Peace Active — Wars are prohibited on Earth";
       }
     }
 

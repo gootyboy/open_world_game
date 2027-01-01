@@ -448,5 +448,61 @@
     }
   }
 
+  DS.renderMarsMap = function renderMarsMap(canvas, wx, wz, yaw, isCorner) {
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const dpr = isCorner ? 1 : Math.min(global.devicePixelRatio || 1, 2);
+    if (!isCorner) {
+      const tw = Math.max(320, Math.round((global.innerWidth || 1280) * dpr));
+      const th = Math.max(240, Math.round((global.innerHeight || 720) * dpr));
+      if (canvas.width !== tw || canvas.height !== th) { canvas.width = tw; canvas.height = th; }
+    }
+    const cw = canvas.width, ch = canvas.height;
+    const grad = ctx.createLinearGradient(0, 0, cw, ch);
+    grad.addColorStop(0, "#5c2012");
+    grad.addColorStop(0.5, "#8a321a");
+    grad.addColorStop(1, "#4a170c");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, cw, ch);
+
+    // Subtle Martian polar ice caps & topographic craters (no Earth places!)
+    ctx.fillStyle = "rgba(254, 242, 242, 0.28)";
+    ctx.fillRect(0, 0, cw, ch * 0.06);
+    ctx.fillRect(0, ch * 0.94, cw, ch * 0.06);
+    const craters = [[0.22, 0.38, 0.07], [0.48, 0.52, 0.11], [0.74, 0.34, 0.08], [0.35, 0.68, 0.06], [0.62, 0.66, 0.09], [0.82, 0.58, 0.05]];
+    for (const [cx, cy, cr] of craters) {
+      ctx.beginPath();
+      ctx.arc(cx * cw, cy * ch, cr * Math.min(cw, ch), 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(45, 12, 6, 0.32)";
+      ctx.fill();
+      ctx.lineWidth = 1.5 * dpr;
+      ctx.strokeStyle = "rgba(251, 146, 60, 0.28)";
+      ctx.stroke();
+    }
+
+    // Player live marker on Mars
+    const px = ((((wx || 0) / 1024 + 0.5) % 1) + 1) % 1 * cw;
+    const py = Math.max(0.08, Math.min(0.92, (wz || 0) / 1024 + 0.5)) * ch;
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(-(yaw || 0));
+    ctx.beginPath();
+    ctx.moveTo(0, -7 * dpr);
+    ctx.lineTo(5 * dpr, 6 * dpr);
+    ctx.lineTo(-5 * dpr, 6 * dpr);
+    ctx.closePath();
+    ctx.fillStyle = "#38bdf8";
+    ctx.fill();
+    ctx.restore();
+
+    if (!isCorner) {
+      ctx.font = `800 ${Math.round(16 * dpr)}px system-ui, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#fed7aa";
+      ctx.fillText("🔴 MARS SURFACE — Uncharted Red Planet (No Cities or Wars)", cw * 0.5, ch - 36 * dpr);
+    }
+  };
+
   DS.AlienLiftoffManager = AlienLiftoffManager;
 })(window);
