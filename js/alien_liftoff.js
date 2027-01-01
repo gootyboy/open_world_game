@@ -40,9 +40,12 @@
       this.ship = null;
       this.savedPos = null;
       this.solarGroup = null;
+      this.planetMeshes = {};
       this.earthMesh = null;
       this.atmoMesh = null;
       this.marsMesh = null;
+      this.fromPlanet = "earth";
+      this.targetPlanet = "mars";
       this.rings = [];
       this._ringGeo = new THREE.TorusGeometry(3.2, 0.22, 8, 28);
       this._ringGeo.rotateX(Math.PI / 2);
@@ -160,6 +163,7 @@
         );
         m.position.set(sun.position.x + Math.cos(d.ang) * d.orbit, sun.position.y, sun.position.z + Math.sin(d.ang) * d.orbit);
         sg.add(m);
+        this.planetMeshes[d.name] = m;
 
         if (d.name === "earth") {
           this.earthMesh = m;
@@ -196,6 +200,7 @@
       const ac = view3d._activeAircraft;
       this.active = true;
       this.phase = "countdown";
+      this.fromPlanet = DS.activePlanet || "earth";
       this.targetPlanet = targetPlanet || "mars";
       this.elapsed = 0;
       this.countdown = 5.0;
@@ -279,7 +284,7 @@
         const bEarth = global.document.getElementById("btn-planet-earth");
         const bMars = global.document.getElementById("btn-planet-mars");
         const bClose = global.document.getElementById("btn-solar-close");
-        if (bEarth) bEarth.addEventListener("click", () => { closeMap(); this.travelToPlanet("earth", view3d); });
+        if (bEarth) bEarth.addEventListener("click", () => { closeMap(); if (DS.activePlanet !== "earth") this.startLiftoff(view3d, "earth"); });
         if (bMars && marsUnlocked) bMars.addEventListener("click", () => { closeMap(); if (DS.activePlanet !== "mars") this.startLiftoff(view3d, "mars"); });
         if (bClose) bClose.addEventListener("click", closeMap);
       }
@@ -406,7 +411,7 @@
             this.solarGroup.visible = true;
             this.solarGroup.position.set(p.x, p.y - 60, p.z);
           }
-          this._setCountdownText("THE SOLAR SYSTEM", "🌍 EARTH LEFT BEHIND · 🔴 APPROACHING MARS...");
+          this._setCountdownText("THE SOLAR SYSTEM", `🚀 ${(this.fromPlanet || "earth").toUpperCase()} → ${(this.targetPlanet || "mars").toUpperCase()}`);
         }
       } else if (this.phase === "space_orbit") {
         const tSpace = this.elapsed - 9.5;
@@ -415,6 +420,20 @@
         ac.yaw += dt * 8.0;
         if (this.earthMesh) this.earthMesh.rotation.y += dt * 0.25;
         if (this.marsMesh) this.marsMesh.rotation.y += dt * 0.2;
+
+        // Fly the Alien Spaceship smoothly across the 3D Solar System from departure planet -> destination planet!
+        const frac = Math.max(0, Math.min(1, tSpace / 8.5));
+        const fromM = this.planetMeshes[this.fromPlanet] || this.earthMesh;
+        const toM = this.planetMeshes[this.targetPlanet] || this.marsMesh;
+        if (fromM && toM && this.solarGroup) {
+          const sx = this.solarGroup.position.x + fromM.position.x;
+          const sy = this.solarGroup.position.y + fromM.position.y + 28;
+          const sz = this.solarGroup.position.z + fromM.position.z;
+          const ex = this.solarGroup.position.x + toM.position.x;
+          const ey = this.solarGroup.position.y + toM.position.y + 28;
+          const ez = this.solarGroup.position.z + toM.position.z;
+          p.set(sx + (ex - sx) * frac, sy + (ey - sy) * frac + Math.sin(frac * Math.PI) * 35, sz + (ez - sz) * frac);
+        }
 
         // Land on Mars FIRST, then open the 8-Planet Solar System Map if this was the first unlock!
         if (tSpace >= 8.5) {
