@@ -54,10 +54,12 @@
       this.drones = [];
       this.bolts = [];
       this.empRings = [];
+      this.detWaves = [];
       this.empTimer = 0; // Player HUD glitch + weapons disabled countdown
       this._time = 0;
       this._stormFlash = 0;
       this._boltGeo = new THREE.SphereGeometry(0.65, 8, 6);
+      this._orbGeo = new THREE.SphereGeometry(1.45, 10, 8);
       this._beamGeo = new THREE.CylinderGeometry(1.0, 1.4, 220, 16, 1, true);
       this._beamGeo.translate(0, -110, 0);
       this._empGeo = new THREE.TorusGeometry(1.0, 0.22, 8, 36);
@@ -214,9 +216,11 @@
       for (const d of this.drones) this.group.remove(d.mesh);
       for (const b of this.bolts) this.group.remove(b.mesh);
       for (const r of this.empRings) this.group.remove(r.mesh);
+      for (const w of this.detWaves) this.group.remove(w.mesh);
       this.drones.length = 0;
       this.bolts.length = 0;
       this.empRings.length = 0;
+      this.detWaves.length = 0;
       this.empTimer = 0;
       this._setEmpOverlay(false);
       this.boss = null;
@@ -258,10 +262,10 @@
       this.boss = {
         level: 3,
         name: "Alien Mothership",
-        hp: 800,
-        maxHp: 800,
-        shield: 150,
-        maxShield: 150,
+        hp: 1600,
+        maxHp: 1600,
+        shield: 300,
+        maxShield: 300,
         lastHitTime: -99,
         phase: 1,
         engaged: true,
@@ -272,10 +276,12 @@
         targetAlt: 90,
         mesh: built.g,
         parts: built,
-        droneTimer: 4.0,
-        empTimer: 16.0,
+        droneTimer: 3.0,
+        turretTimer: 1.4,
+        orbTimer: 4.5,
+        empTimer: 14.0,
         beamState: "idle", // idle | charging | firing
-        beamTimer: 10.0,
+        beamTimer: 8.5,
         beamSweep: 0,
         beamHitTick: 0,
         detState: "cooldown", // cooldown | charging
@@ -310,22 +316,50 @@
     _updatePhase(view3d) {
       const b = this.boss;
       if (!b) return;
-      const nextPhase = b.hp <= 150 ? 3 : b.hp <= 450 ? 2 : 1;
+      const nextPhase = b.hp <= 350 ? 3 : b.hp <= 950 ? 2 : 1;
       if (nextPhase !== b.phase) {
         b.phase = nextPhase;
         const cfg = PHASE_CONFIG[nextPhase];
         b.detRadius = cfg.detRad;
         b.detDeg = cfg.detDeg;
-        if (b.detState === "cooldown") b.detTimer = Math.min(b.detTimer, cfg.detCooldown * 0.5);
+        if (b.detState === "cooldown") b.detTimer = Math.min(b.detTimer, cfg.detCooldown * 0.4);
+        this._spawnEpicAntimatterBlast(b.wx, b.wy, b.wz, 95);
         if (view3d && view3d.warZones && view3d.warZones.onWarAlert) {
           view3d.warZones.onWarAlert({
             type: "hit",
             text: nextPhase === 2
-              ? "⚡ PHASE 2: OVERDRIVE (750 MPH)! Orbital Plasma Beam & EMP Shockwaves ONLINE!"
+              ? "⚡ PHASE 2: OVERDRIVE (750 MPH)! Orbital Plasma Beam, Homing Orbs & EMP Shockwaves ONLINE!"
               : "🌌 PHASE 3: ANTIMATTER MELTDOWN (950 MPH)! Core exposed (1.5× DMG) — Twin Beams & 12s Detonation!",
           });
         }
       }
+    }
+
+    _spawnEpicAntimatterBlast(x, y, z, maxRad) {
+      const THREE = global.THREE;
+      const layers = [
+        { col: 0xffffff, op: 0.92, spd: maxRad * 0.95 },
+        { col: 0xe879f9, op: 0.72, spd: maxRad * 1.15 },
+        { col: 0x22d3ee, op: 0.55, spd: maxRad * 1.35 },
+      ];
+      for (const l of layers) {
+        const m = new THREE.Mesh(
+          this._domeGeo,
+          new THREE.MeshBasicMaterial({ color: l.col, transparent: true, opacity: l.op, side: THREE.DoubleSide, fog: false })
+        );
+        m.position.set(x, y, z);
+        m.scale.setScalar(8);
+        this.group.add(m);
+        this.detWaves.push({ mesh: m, scale: 8, maxScale: maxRad, speed: l.spd, life: 2.2, maxLife: 2.2, baseOp: l.op });
+      }
+      const ring = new THREE.Mesh(
+        this._empGeo,
+        new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.95, fog: false })
+      );
+      ring.position.set(x, y, z);
+      ring.scale.setScalar(10);
+      this.group.add(ring);
+      this.detWaves.push({ mesh: ring, scale: 10, maxScale: maxRad * 1.25, speed: maxRad * 1.4, life: 2.2, maxLife: 2.2, baseOp: 0.95 });
     }
 
     hitBossAt(sx, sy, sz, hitRad, dmg, view3d) {
@@ -440,9 +474,18 @@
       const cfg = PHASE_CONFIG[b.phase] || PHASE_CONFIG[1];
       const p = b.parts;
 
-      // 1. Regenerating Energy Shield (recharges 15/s only after 8s without taking a hit)
-      if (b.shield < b.maxShield && this._time - b.lastHitTime >= 8.0) {
-        b.shield = Math.min(b.maxShield, b.shield + 15.0 * dt);
+      // 1. Regenerating Energy Shield (recharges 25/s after 6s without taking a hit)
+      if (b.shield < b.maxShield && this._time - b.lastHitTime >= 6.0) {
+        b.shield = Math.min(b.maxShield, b.shield + 25.0 * dt);
+      }
+      // Animate epic Antimatter Detonation shockwave spheres
+      for (let i = this.detWaves.length - 1; i >= 0; i--) {
+        const w = this.detWaves[i];
+        w.life -= dt;
+        w.scale = Math.min(w.maxScale, w.scale + w.speed * dt);
+        w.mesh.scale.setScalar(w.scale);
+        w.mesh.material.opacity = Math.max(0, (w.life / w.maxLife) * w.baseOp);
+        if (w.life <= 0) { this.group.remove(w.mesh); this.detWaves.splice(i, 1); }
       }
       if (p.shieldMesh) {
         p.shieldMesh.visible = b.shield > 0.5;
@@ -498,10 +541,17 @@
           b.detState = "cooldown";
           b.detTimer = cfg.detCooldown;
           p.detDome.visible = false;
-          if (view3d.warZones) view3d.warZones._spawnExplosion(b.wx, b.wy, b.wz, 28, true, view3d, null);
+          this._spawnEpicAntimatterBlast(b.wx, b.wy, b.wz, b.detRadius);
+          if (DS.alienSupernova && DS.alienSupernova._setFlash) {
+            DS.alienSupernova._setFlash(0.85);
+            setTimeout(() => { if (DS.alienSupernova && DS.alienSupernova.state !== "detonating") DS.alienSupernova._setFlash(0); }, 450);
+          }
+          if (view3d.warZones) view3d.warZones._spawnExplosion(b.wx, b.wy, b.wz, 36, true, view3d, null);
           const distFromBlast = Math.hypot(focus.x - b.wx, focus.z - b.wz);
           if (distFromBlast <= b.detRadius) {
-            this._damagePlayer(28, "☢️ CAUGHT IN ANTIMATTER DETONATION! -28 HP", view3d);
+            const ac = view3d._activeAircraft;
+            const detDmg = ac && ac.maxArmorHp ? Math.max(60, Math.round(ac.maxArmorHp * 0.85)) : 60;
+            this._damagePlayer(detDmg, `☢️ OBLITERATED BY ANTIMATTER DETONATION! -${detDmg} HP`, view3d);
           } else if (view3d.warZones && view3d.warZones.onWarAlert) {
             view3d.warZones.onWarAlert({ type: "end", text: "✅ ESCAPED THE ANTIMATTER DETONATION!" });
           }
@@ -568,9 +618,9 @@
           p.beamA.rotation.z = Math.sin(b.beamSweep) * 0.45;
           p.beamB.rotation.z = -Math.sin(b.beamSweep) * 0.45;
           b.beamHitTick -= dt;
-          if (b.beamHitTick <= 0 && hDist < 38 && focus.y < b.wy) {
-            b.beamHitTick = 0.5;
-            this._damagePlayer(6, "⚡ HIT BY ORBITAL PLASMA BEAM! -6 HP", view3d);
+          if (b.beamHitTick <= 0 && hDist < 42 && focus.y < b.wy) {
+            b.beamHitTick = 0.45;
+            this._damagePlayer(10, "⚡ HIT BY ORBITAL PLASMA BEAM! -10 HP", view3d);
           }
           if (b.beamTimer <= 0) {
             b.beamState = "idle";
@@ -595,12 +645,12 @@
         r.radius += 115 * dt;
         r.mesh.scale.set(r.radius, r.radius, 1);
         r.mesh.material.opacity = Math.max(0, 0.9 * (1 - r.radius / r.maxRadius));
-        if (!r.hitPlayer && Math.abs(Math.hypot(focus.x - r.x, focus.z - r.z) - r.radius) < 12 && Math.abs(focus.y - r.y) < 18) {
+        if (!r.hitPlayer && Math.abs(Math.hypot(focus.x - r.x, focus.z - r.z) - r.radius) < 14 && Math.abs(focus.y - r.y) < 20) {
           r.hitPlayer = true;
-          this.empTimer = 2.5;
+          this.empTimer = 3.0;
           this._setEmpOverlay(true);
           if (view3d.warZones && view3d.warZones.onWarAlert) {
-            view3d.warZones.onWarAlert({ type: "hit", text: "⚡ EMP HIT! HUD scrambled & weapons jammed for 2.5s!" });
+            view3d.warZones.onWarAlert({ type: "hit", text: "⚡ EMP HIT! HUD scrambled & weapons jammed for 3.0s!" });
           }
         }
         if (r.radius >= r.maxRadius) {
@@ -609,13 +659,37 @@
         }
       }
 
+      // 7.5. Mothership Point-Defense Plasma Turrets & Curving Homing Antimatter Orbs!
+      const THREE = global.THREE;
+      const dist3D = Math.hypot(focus.x - b.wx, focus.y - b.wy, focus.z - b.wz) || 1;
+      b.turretTimer = (b.turretTimer || 1.2) - dt;
+      if (b.turretTimer <= 0 && dist3D < 220) {
+        b.turretTimer = b.phase === 3 ? 0.85 : b.phase === 2 ? 1.15 : 1.5;
+        const dx = (focus.x - b.wx) / dist3D, dy = (focus.y - b.wy) / dist3D, dz = (focus.z - b.wz) / dist3D;
+        for (const side of [-14, 14]) {
+          const m = new THREE.Mesh(this._boltGeo, new THREE.MeshBasicMaterial({ color: 0xf43f5e, fog: false }));
+          m.scale.setScalar(1.5);
+          m.position.set(b.wx + side, b.wy - 2, b.wz);
+          this.group.add(m);
+          this.bolts.push({ mesh: m, vx: dx * 195, vy: dy * 195, vz: dz * 195, dmg: 6, life: 2.2, homing: false });
+        }
+      }
+      b.orbTimer = (b.orbTimer || 4.0) - dt;
+      if (b.orbTimer <= 0 && dist3D < 260) {
+        b.orbTimer = b.phase === 3 ? 2.8 : b.phase === 2 ? 3.8 : 5.2;
+        const m = new THREE.Mesh(this._orbGeo, new THREE.MeshBasicMaterial({ color: 0xd946ef, fog: false }));
+        m.position.set(b.wx, b.wy - 5, b.wz);
+        this.group.add(m);
+        const dx = (focus.x - b.wx) / dist3D, dy = (focus.y - b.wy) / dist3D, dz = (focus.z - b.wz) / dist3D;
+        this.bolts.push({ mesh: m, vx: dx * 135, vy: dy * 135, vz: dz * 135, dmg: 8, life: 4.5, homing: true });
+      }
+
       // 8. Mini-UFO Drone Swarm
       b.droneTimer -= dt;
       if (b.droneTimer <= 0 && this.drones.length < cfg.drones) {
-        b.droneTimer = 11.0;
+        b.droneTimer = 8.5;
         this._spawnDrones(cfg.drones, b);
       }
-      const THREE = global.THREE;
       for (const d of this.drones) {
         const ddx = focus.x - d.x, ddy = (focus.y + 8) - d.y, ddz = focus.z - d.z;
         const dd = Math.hypot(ddx, ddy, ddz) || 1;
@@ -628,25 +702,34 @@
         d.mesh.position.set(d.x, d.y, d.z);
         d.mesh.rotation.y += dt * 3.5;
         d.fireTimer -= dt;
-        if (d.fireTimer <= 0 && dd < 120) {
-          d.fireTimer = b.phase === 3 ? 1.8 : 2.5;
+        if (d.fireTimer <= 0 && dd < 140) {
+          d.fireTimer = b.phase === 3 ? 1.5 : 2.1;
           const m = new THREE.Mesh(this._boltGeo, new THREE.MeshBasicMaterial({ color: 0x22d3ee, fog: false }));
           m.position.set(d.x, d.y, d.z);
           this.group.add(m);
-          this.bolts.push({ mesh: m, vx: (ddx / dd) * 145, vy: (ddy / dd) * 145, vz: (ddz / dd) * 145, life: 2.2 });
+          this.bolts.push({ mesh: m, vx: (ddx / dd) * 165, vy: (ddy / dd) * 165, vz: (ddz / dd) * 165, dmg: 4, life: 2.2, homing: false });
         }
       }
       for (let i = this.bolts.length - 1; i >= 0; i--) {
         const s = this.bolts[i];
         s.life -= dt;
+        if (s.homing) {
+          const hdx = focus.x - s.mesh.position.x, hdy = focus.y - s.mesh.position.y, hdz = focus.z - s.mesh.position.z;
+          const hd = Math.hypot(hdx, hdy, hdz) || 1;
+          const turn = Math.min(1, dt * 3.2);
+          s.vx += ((hdx / hd) * 155 - s.vx) * turn;
+          s.vy += ((hdy / hd) * 155 - s.vy) * turn;
+          s.vz += ((hdz / hd) * 155 - s.vz) * turn;
+        }
         s.mesh.position.x += s.vx * dt;
         s.mesh.position.y += s.vy * dt;
         s.mesh.position.z += s.vz * dt;
-        const hit = Math.hypot(s.mesh.position.x - focus.x, s.mesh.position.y - focus.y, s.mesh.position.z - focus.z) < 4.5;
+        const hitR = s.homing ? 6.5 : 5.0;
+        const hit = Math.hypot(s.mesh.position.x - focus.x, s.mesh.position.y - focus.y, s.mesh.position.z - focus.z) < hitR;
         if (hit || s.life <= 0) {
           this.group.remove(s.mesh);
           this.bolts.splice(i, 1);
-          if (hit) this._damagePlayer(2, "🛸 HIT BY ALIEN DRONE PLASMA! -2 HP", view3d);
+          if (hit) this._damagePlayer(s.dmg || 4, s.homing ? `☄️ HIT BY HOMING ANTIMATTER ORB! -${s.dmg} HP` : `🛸 HIT BY ALIEN PLASMA! -${s.dmg || 4} HP`, view3d);
         }
       }
     }

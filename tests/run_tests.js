@@ -701,8 +701,8 @@ test("20. Earth Finale (Lv.3 Alien Mothership, Supernova/Nebula, 5 Parts, Antima
   const spawned = bossMgr.alien.spawnLevel3Boss(fakeView, false);
   assert.strictEqual(spawned.ok, true, "Lv.3 Boss must spawn after Lv.2 is defeated");
   const b = bossMgr.alien.boss;
-  assert.strictEqual(b.hp, 800, "Lv.3 Boss must start at 800 HP");
-  assert.strictEqual(b.shield, 150, "Lv.3 Boss must start with 150 Shield");
+  assert.strictEqual(b.hp, 1600, "Lv.3 Boss must start at 1600 HP");
+  assert.strictEqual(b.shield, 300, "Lv.3 Boss must start with 300 Shield");
   assert.strictEqual(b.phase, 1, "Lv.3 Boss must start in Phase 1");
   assert(Math.hypot(b.wx, b.wz) >= 115 && b.wy >= 85, "Lv.3 Boss must spawn safely away & high up");
   assert.strictEqual(bossMgr.alien.isWarPaused(), true, "All wars must pause while Lv.3 Mothership is active");
@@ -725,14 +725,14 @@ test("20. Earth Finale (Lv.3 Alien Mothership, Supernova/Nebula, 5 Parts, Antima
   bossMgr.drawOnMap(mapCanvas, { zoom: 1, centerU: 0.5, centerV: 0.5 });
   bossMgr.drawOnCornerMinimap(mapCanvas);
 
-  // Break shield + push into Phase 2 (<= 450 HP)
-  assert.strictEqual(bossMgr.hitBossAt(b.wx, b.wy, b.wz, 5, 500, fakeView), true);
-  assert.strictEqual(b.phase, 2, "Mothership should enter Phase 2 at <= 450 HP");
-  assert.strictEqual(b.hp, 450, "150 shield + 350 HP absorbed out of 500 dmg -> 450 HP");
+  // Break shield + push into Phase 2 (<= 950 HP)
+  assert.strictEqual(bossMgr.hitBossAt(b.wx, b.wy, b.wz, 5, 950, fakeView), true);
+  assert.strictEqual(b.phase, 2, "Mothership should enter Phase 2 at <= 950 HP");
+  assert.strictEqual(b.hp, 950, "300 shield + 650 HP absorbed out of 950 dmg -> 950 HP");
 
-  // Push into Phase 3 (<= 150 HP) & verify 1.5x core weak-spot crit!
-  bossMgr.hitBossAt(b.wx, b.wy, b.wz, 5, 310, fakeView);
-  assert.strictEqual(b.phase, 3, "Mothership should enter Phase 3 at <= 150 HP");
+  // Push into Phase 3 (<= 350 HP) & verify 1.5x core weak-spot crit!
+  bossMgr.hitBossAt(b.wx, b.wy, b.wz, 5, 610, fakeView);
+  assert.strictEqual(b.phase, 3, "Mothership should enter Phase 3 at <= 350 HP");
   const hpBeforeCrit = b.hp;
   bossMgr.hitBossAt(b.wx, b.wy + 1.2, b.wz, 2, 10, fakeView);
   assert.strictEqual(hpBeforeCrit - b.hp, 15, "Phase 3 exposed core hit must deal 1.5x damage (15)");
@@ -748,7 +748,7 @@ test("20. Earth Finale (Lv.3 Alien Mothership, Supernova/Nebula, 5 Parts, Antima
   DS.setEquippedArmor("armor_exo", fakeView);
 
   // Finish off Mothership
-  bossMgr.hitBossAt(b.wx, b.wy, b.wz, 5, 200, fakeView);
+  bossMgr.hitBossAt(b.wx, b.wy, b.wz, 5, 400, fakeView);
   assert.strictEqual(bossMgr.alien.boss, null, "Mothership must clear on defeat");
   assert.strictEqual(DS.bossProgress.isLv3Defeated(), true, "Lv.3 must be marked defeated");
   assert.strictEqual(bossMgr.supernova.state, "collapse", "Shell collapse must begin on Lv.3 defeat");
