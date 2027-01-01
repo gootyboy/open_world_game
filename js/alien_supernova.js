@@ -19,116 +19,58 @@
   const DS = (global.DiamondSquare = global.DiamondSquare || {});
   const NEBULA_KEY = "open_world_game_nebula_v1";
 
-  const NEBULA_VERT = `
-    varying vec3 vDir;
-    void main() {
-      vDir = normalize(position);
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  // Procedural soft lacy nebula puff & pinpoint star textures (100% offline, zero external URLs!)
+  function createNebulaPuffTexture(seed) {
+    const THREE = global.THREE;
+    if (!global.document || !THREE || !THREE.CanvasTexture) return null;
+    const c = global.document.createElement("canvas");
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext("2d");
+    if (!ctx) return null;
+    ctx.clearRect(0, 0, 256, 256);
+    let s = (seed || 1) * 9301 + 49297;
+    const rand = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
+    // Layer 28 overlapping soft wispy puffs to create genuine Hubble-style lacy nebula filaments
+    for (let i = 0; i < 28; i++) {
+      const ang = rand() * Math.PI * 2;
+      const dist = Math.pow(rand(), 0.7) * 68;
+      const cx = 128 + Math.cos(ang) * dist;
+      const cy = 128 + Math.sin(ang) * dist * 0.78;
+      const r = 28 + rand() * 56;
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+      g.addColorStop(0, "rgba(255,255,255,0.22)");
+      g.addColorStop(0.45, "rgba(255,255,255,0.09)");
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
     }
-  `;
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
 
-  const NEBULA_FRAG = `
-    uniform float uTime;
-    uniform float uOpacity;
-    varying vec3 vDir;
-
-    float hash(vec3 p) {
-      p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
-      p *= 17.0;
-      return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-    }
-
-    float noise(vec3 x) {
-      vec3 i = floor(x);
-      vec3 f = fract(x);
-      f = f * f * (3.0 - 2.0 * f);
-      return mix(
-        mix(mix(hash(i + vec3(0,0,0)), hash(i + vec3(1,0,0)), f.x),
-            mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
-        mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x),
-            mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y),
-        f.z
-      );
-    }
-
-    float fbm(vec3 p) {
-      float v = 0.0;
-      float a = 0.52;
-      for (int i = 0; i < 6; i++) {
-        v += a * noise(p);
-        p = p * 2.07 + vec3(0.41, 0.23, 0.57);
-        a *= 0.49;
-      }
-      return v;
-    }
-
-    void main() {
-      vec3 d = normalize(vDir);
-      // Deep space cosmic backdrop
-      vec3 col = mix(vec3(0.015, 0.008, 0.035), vec3(0.008, 0.004, 0.02), clamp(d.y * 0.5 + 0.5, 0.0, 1.0));
-
-      // Tilt the NGC 6302 Butterfly Nebula slightly so its massive twin wings sweep horizon-to-horizon!
-      float c = 0.88, s = 0.47;
-      vec3 p = vec3(d.x, d.y * c - d.z * s, d.y * s + d.z * c);
-      // Domain-warped 6-octave turbulence + radial outflow streaks from the central dying star
-      vec3 radialDir = normalize(vec3(p.x, p.z, p.y) + vec3(0.001));
-      float warpA = fbm(p * 3.4 + vec3(uTime * 0.008, 0.0, -uTime * 0.006));
-      float warpB = fbm(p * 7.2 + vec3(warpA * 2.1, -warpA * 1.6, uTime * 0.012));
-      float streaks = fbm(radialDir * 9.5 + vec3(warpA * 2.6, warpB * 1.8, 0.0));
-      float fineLace = fbm(p * 16.0 + vec3(warpB * 2.5));
-
-      // Authentic Hubble NGC 6302 bipolar hourglass / butterfly wing envelope
-      float ax = abs(p.x);
-      float wingFlare = 0.14 + 0.72 * pow(ax, 0.78);
-      float perpDist = length(vec2(p.z * 0.82, (p.y - 0.32) * 0.92));
-      float lobe = exp(-pow(perpDist / max(0.08, wingFlare), 1.85) * 1.35);
-      float spanFade = smoothstep(0.99, 0.28, ax) * smoothstep(-0.18, 0.18, d.y);
-      float pinchWaist = smoothstep(0.01, 0.22, ax);
-
-      // Iconic dark pinched equatorial dust lane slicing through NGC 6302's center
-      float dustLane = exp(-pow(ax / 0.095, 2.0)) * exp(-pow(perpDist / 0.42, 2.0)) * (0.65 + 0.35 * fineLace);
-
-      // Hubble NGC 6302 multi-element color palette:
-      // Inner ionized O-III electric cyan/white -> mid magenta/gold filaments -> fiery crimson/orange outer shock fronts!
-      vec3 coreWhite = vec3(1.0, 0.97, 0.92);
-      vec3 iceCyan = vec3(0.22, 0.86, 1.0);
-      vec3 violetMag = vec3(0.86, 0.20, 0.72);
-      vec3 fieryOrange = vec3(1.0, 0.42, 0.12);
-      vec3 crimsonRed = vec3(0.88, 0.09, 0.22);
-      vec3 goldDust = vec3(1.0, 0.76, 0.32);
-
-      float edgeFactor = smoothstep(0.25, 0.88, ax + perpDist * 0.45);
-      float filamentMask = smoothstep(0.28, 0.84, streaks * 0.65 + fineLace * 0.50);
-      float shockRim = exp(-abs(perpDist / max(0.08, wingFlare) - 0.82) * 5.2) * (0.45 + 0.55 * fineLace);
-
-      vec3 nebCol = mix(iceCyan, violetMag, smoothstep(0.18, 0.65, warpB));
-      nebCol = mix(nebCol, fieryOrange, smoothstep(0.35, 0.85, edgeFactor * (0.7 + 0.5 * warpA)));
-      nebCol = mix(nebCol, crimsonRed, smoothstep(0.55, 0.95, edgeFactor + shockRim * 0.4));
-      nebCol += goldDust * shockRim * 0.85;
-      nebCol += iceCyan * smoothstep(0.58, 0.92, fineLace) * (1.0 - edgeFactor * 0.5) * 0.55;
-
-      float density = lobe * spanFade * (0.35 + 0.65 * pinchWaist) * (0.45 + 1.15 * filamentMask);
-      col += nebCol * density * 1.65;
-
-      // Blazing central dying star glow peeking out around the dark dust lane
-      float centerGlow = exp(-length(vec2(p.x * 1.4, perpDist)) * 5.8) * smoothstep(-0.05, 0.25, d.y);
-      col += mix(iceCyan, coreWhite, 0.7) * centerGlow * 1.8;
-
-      // Apply dark absorbing equatorial dust band for dramatic Hubble contrast!
-      col *= (1.0 - clamp(dustLane * 0.86, 0.0, 0.86));
-
-      // Dense multi-colored deep-space starfield across the entire dome
-      vec3 starCell = floor(d * 210.0);
-      float sr = hash(starCell);
-      if (sr > 0.988) {
-        float tw = 0.65 + 0.35 * sin(uTime * 3.0 + sr * 180.0);
-        vec3 sCol = sr > 0.996 ? vec3(0.75, 0.90, 1.0) : sr > 0.992 ? vec3(1.0, 0.92, 0.75) : vec3(1.0);
-        col += sCol * tw * (sr > 0.997 ? 1.5 : 0.95);
-      }
-
-      gl_FragColor = vec4(col, uOpacity);
-    }
-  `;
+  function createStarDotTexture() {
+    const THREE = global.THREE;
+    if (!global.document || !THREE || !THREE.CanvasTexture) return null;
+    const c = global.document.createElement("canvas");
+    c.width = 64;
+    c.height = 64;
+    const ctx = c.getContext("2d");
+    if (!ctx) return null;
+    const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 30);
+    g.addColorStop(0, "rgba(255,255,255,1)");
+    g.addColorStop(0.25, "rgba(255,255,255,0.85)");
+    g.addColorStop(0.6, "rgba(200,230,255,0.22)");
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
 
   class AlienSupernovaManager {
     constructor(scene) {
@@ -152,6 +94,7 @@
       this.trappedPos = { x: 0, y: 0, z: 0, exitY: 0 };
       this.readyToExitTrap = false;
       this._rewardGranted = false;
+      this._globalWastelandApplied = false;
       this._flashEl = null;
       this._time = 0;
 
@@ -208,33 +151,158 @@
         return this.nebulaDome;
       }
       const THREE = global.THREE;
-      if (!THREE || !THREE.ShaderMaterial) {
-        // Headless fallback for Node test sandbox
+      const root = new THREE.Group();
+      root.renderOrder = -20;
+
+      // Headless Node test sandbox fallback
+      if (!THREE || !THREE.Sprite || !THREE.BufferGeometry || !THREE.Points) {
         const m = new THREE.Mesh(
-          new THREE.SphereGeometry(2400, 12, 8),
-          new THREE.MeshBasicMaterial({ color: 0x3b0764, side: THREE.BackSide, fog: false })
+          new THREE.SphereGeometry(1950, 12, 8),
+          new THREE.MeshBasicMaterial({ color: 0x160524, side: THREE.BackSide, fog: false })
         );
-        this.group.add(m);
-        this.nebulaDome = m;
-        return m;
+        root.add(m);
+        this.group.add(root);
+        this.nebulaDome = root;
+        return root;
       }
-      const mat = new THREE.ShaderMaterial({
-        vertexShader: NEBULA_VERT,
-        fragmentShader: NEBULA_FRAG,
-        uniforms: {
-          uTime: { value: 0 },
-          uOpacity: { value: 1.0 },
-        },
-        side: THREE.BackSide,
-        depthWrite: false,
+
+      // 1. Deep-space black cosmic sphere backdrop
+      const bgDome = new THREE.Mesh(
+        new THREE.SphereGeometry(2050, 24, 16),
+        new THREE.MeshBasicMaterial({ color: 0x03020a, side: THREE.BackSide, depthWrite: false, fog: false })
+      );
+      root.add(bgDome);
+
+      // 2. 1,400 Crisp Pinpoint Circular Stars across the entire celestial sphere (ZERO blocky squares!)
+      const starTex = createStarDotTexture();
+      const starCount = 1400;
+      const starPos = new Float32Array(starCount * 3);
+      const starCol = new Float32Array(starCount * 3);
+      let seed = 1337;
+      const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+      for (let i = 0; i < starCount; i++) {
+        const u = rand() * Math.PI * 2;
+        const v = Math.acos(2 * rand() - 1);
+        const r = 1750 + rand() * 180;
+        starPos[i * 3] = r * Math.sin(v) * Math.cos(u);
+        starPos[i * 3 + 1] = Math.abs(r * Math.cos(v)) - 120;
+        starPos[i * 3 + 2] = r * Math.sin(v) * Math.sin(u);
+        const pick = rand();
+        const c = pick > 0.72 ? [0.75, 0.90, 1.0] : pick > 0.45 ? [1.0, 0.93, 0.78] : [1.0, 1.0, 1.0];
+        starCol[i * 3] = c[0]; starCol[i * 3 + 1] = c[1]; starCol[i * 3 + 2] = c[2];
+      }
+      const starGeo = new THREE.BufferGeometry();
+      starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
+      starGeo.setAttribute("color", new THREE.BufferAttribute(starCol, 3));
+      const starMat = new THREE.PointsMaterial({
+        size: 16,
+        map: starTex,
+        vertexColors: true,
         transparent: true,
+        opacity: 0.92,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
         fog: false,
       });
-      const dome = new THREE.Mesh(new THREE.SphereGeometry(1950, 48, 32), mat);
-      dome.renderOrder = -20;
-      this.group.add(dome);
-      this.nebulaDome = dome;
-      return dome;
+      root.add(new THREE.Points(starGeo, starMat));
+
+      // 3. TRUE 3D VOLUMETRIC HUBBLE BUTTERFLY NEBULA (NGC 6302) sweeping across the entire sky!
+      const butterfly = new THREE.Group();
+      butterfly.position.set(0, 620, -480); // Giant cosmic wings hovering high & sweeping horizon-to-horizon!
+      butterfly.rotation.set(0.32, 0.18, -0.22); // Iconic Hubble diagonal tilt!
+      root.add(butterfly);
+
+      const puffTexA = createNebulaPuffTexture(7);
+      const puffTexB = createNebulaPuffTexture(23);
+      const puffTexC = createNebulaPuffTexture(59);
+      const textures = [puffTexA, puffTexB, puffTexC];
+
+      const addCloud = (x, y, z, scale, colorHex, opacity, isDarkDust) => {
+        const mat = new THREE.SpriteMaterial({
+          map: textures[Math.floor(rand() * textures.length)],
+          color: colorHex,
+          transparent: true,
+          opacity,
+          blending: isDarkDust ? THREE.NormalBlending : THREE.AdditiveBlending,
+          depthWrite: false,
+          fog: false,
+        });
+        const sp = new THREE.Sprite(mat);
+        sp.position.set(x, y, z);
+        sp.scale.set(scale * (1.1 + rand() * 0.45), scale * (0.75 + rand() * 0.4), 1);
+        butterfly.add(sp);
+      };
+
+      // Build both massive 3D symmetrical butterfly wings (side = -1 left wing, +1 right wing)
+      const innerCols = [0xfffbeb, 0x7dd3fc, 0x38bdf8, 0xc084fc];
+      const midCols = [0xe879f9, 0xf43f5e, 0xfb923c, 0x38bdf8, 0xfacc15];
+      const outerCols = [0xdc2626, 0xea580c, 0xdb2777, 0x9333ea, 0xf59e0b];
+
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 95; i++) {
+          const t = Math.pow(rand(), 0.72); // 0 = pinched waist, 1 = sweeping outer wing tip
+          const x = side * (70 + t * 1120);
+          // True NGC 6302 butterfly flare: narrow at the center waist, wide sweeping upper & lower wing lobes!
+          const maxFlare = 70 + Math.pow(t, 0.85) * 560;
+          const lobeBias = (rand() < 0.5 ? 1 : -1) * Math.pow(rand(), 0.65);
+          const y = lobeBias * maxFlare + Math.sin(t * Math.PI) * 55;
+          const z = (rand() - 0.5) * (140 + t * 480); // Genuine 3D volumetric thickness!
+
+          const pal = t < 0.28 ? innerCols : t < 0.68 ? midCols : outerCols;
+          const col = pal[Math.floor(rand() * pal.length)];
+          const size = (160 + t * 340) * (0.7 + rand() * 0.6);
+          const op = (t < 0.28 ? 0.42 : t < 0.7 ? 0.30 : 0.22) * (0.7 + rand() * 0.5);
+          addCloud(x, y, z, size, col, op, false);
+        }
+      }
+
+      // Blazing central dying star core inside the waist
+      for (let i = 0; i < 14; i++) {
+        addCloud((rand() - 0.5) * 110, (rand() - 0.5) * 80, (rand() - 0.5) * 70, 180 + rand() * 140, i < 6 ? 0xffffff : 0x67e8f9, 0.52, false);
+      }
+
+      // Iconic dark pinched equatorial cosmic dust lane slicing vertically across NGC 6302's center!
+      for (let i = 0; i < 24; i++) {
+        addCloud((rand() - 0.5) * 85, (rand() - 0.5) * 320, 45 + (rand() - 0.5) * 80, 140 + rand() * 110, 0x09040e, 0.62, true);
+      }
+
+      // 4. 2,400 Shimmering 3D Ionized Gas & Star-Dust Particles flowing along both Butterfly Wings!
+      const pCount = 2400;
+      const pPos = new Float32Array(pCount * 3);
+      const pCol = new Float32Array(pCount * 3);
+      for (let i = 0; i < pCount; i++) {
+        const side = i % 2 === 0 ? 1 : -1;
+        const t = Math.pow(rand(), 0.75);
+        const x = side * (45 + t * 1180);
+        const maxF = 55 + Math.pow(t, 0.85) * 580;
+        const y = (rand() * 2 - 1) * maxF;
+        const z = (rand() - 0.5) * (120 + t * 520);
+        pPos[i * 3] = x; pPos[i * 3 + 1] = y; pPos[i * 3 + 2] = z;
+        // Cyan/white inner -> magenta/gold mid -> fiery crimson outer
+        const r = t < 0.3 ? 0.55 + t : 0.95;
+        const g = t < 0.3 ? 0.92 : t < 0.65 ? 0.45 : 0.22;
+        const b = t < 0.35 ? 1.0 : t < 0.65 ? 0.85 : 0.28;
+        pCol[i * 3] = r; pCol[i * 3 + 1] = g; pCol[i * 3 + 2] = b;
+      }
+      const pGeo = new THREE.BufferGeometry();
+      pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
+      pGeo.setAttribute("color", new THREE.BufferAttribute(pCol, 3));
+      const pMat = new THREE.PointsMaterial({
+        size: 14,
+        map: starTex,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.75,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+      });
+      butterfly.add(new THREE.Points(pGeo, pMat));
+
+      this.group.add(root);
+      this.nebulaDome = root;
+      this._butterflyGroup = butterfly;
+      return root;
     }
 
     _turnEarthIntoWasteland(view3d) {
@@ -242,19 +310,25 @@
       const nukes = view3d.nukes;
       const alreadyGlobal = nukes.nukedZones.some((z) => z && z.radiusDeg >= 300);
       if (!alreadyGlobal) {
-        nukes.nukedZones.push({
+        const zone = {
           id: (nukes._nextId || 1) + 1,
           lon: 0,
           lat: 0,
           radiusDeg: 360,
           name: "Antimatter Supernova Wasteland (All Earth)",
-        });
+        };
+        nukes.nukedZones.push(zone);
         nukes._nextId = (nukes._nextId || 1) + 2;
         DS.nukedZones = nukes.nukedZones;
         // Grant 30s post-supernova radiation grace so player can climb out & summon a vehicle safely!
         nukes._radImmuneTimer = Math.max(nukes._radImmuneTimer || 0, 30.0);
-        if (view3d.chunkMap && nukes._scorchChunk) {
-          for (const chunk of view3d.chunkMap.values()) nukes._scorchChunk(chunk, view3d);
+        const rw = DS.REAL_WORLD_BIOME;
+        const span = view3d._tileSpan || 64;
+        if (view3d.chunkMap && nukes._scorchAndFlattenChunk && rw) {
+          for (const chunk of view3d.chunkMap.values()) {
+            nukes._scorchAndFlattenChunk(chunk, zone, rw, span);
+            chunk._nukeScorchedCount = nukes.nukedZones.length;
+          }
         }
         if (DS.worldPersistence && DS.worldPersistence.saveFromView) {
           DS.worldPersistence.saveFromView(view3d);
@@ -502,16 +576,20 @@
     update(dt, focus, view3d) {
       this._time += dt;
       if (this.nebulaActive && view3d) {
+        if (!this._globalWastelandApplied) {
+          this._globalWastelandApplied = true;
+          this._turnEarthIntoWasteland(view3d);
+        }
         if (view3d.skyDome) view3d.skyDome.visible = false;
         if (view3d.sunGroup) view3d.sunGroup.visible = false;
         if (view3d.scene && view3d.scene.background && view3d.scene.background.setHex) {
-          view3d.scene.background.setHex(0x04020b);
+          view3d.scene.background.setHex(0x03020a);
         }
       }
       if (this.nebulaDome && view3d && view3d.camera) {
         this.nebulaDome.position.copy(view3d.camera.position);
-        if (this.nebulaDome.material && this.nebulaDome.material.uniforms) {
-          this.nebulaDome.material.uniforms.uTime.value = this._time;
+        if (this._butterflyGroup) {
+          this._butterflyGroup.rotation.y = 0.18 + Math.sin(this._time * 0.035) * 0.04;
         }
       }
 
