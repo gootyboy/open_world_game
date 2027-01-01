@@ -112,8 +112,9 @@
       const isLaserTank = vehType === "laser_tank" || Boolean(ac && ac.kind === "laser_tank");
       const shotCol = (ac && ac.weaponColor) || (vehType === "tank" ? 0xfacc15 : 0x38bdf8);
       const dmgMult = (ac && ac.weaponDamageMult) || 1;
+      const sc = ac ? Math.max(0.25, ac.scale || 1) : 1;
       const carrierSpd = ac ? Math.max(0, ac.speed || 0) : 0;
-      const noseOffset = ac ? Math.max(2.0, 2.8 * (ac.scale || 1)) : 1.5;
+      const noseOffset = ac ? Math.max(2.6, 5.2 * sc) : 1.5;
       const sx0 = px + ndx * noseOffset;
       const sy0 = py + ndy * noseOffset;
       const sz0 = pz + ndz * noseOffset;
@@ -135,13 +136,14 @@
       } else {
         const shot = new THREE.Mesh(
           this._missileGeo,
-          new THREE.MeshBasicMaterial({ color: shotCol })
+          new THREE.MeshBasicMaterial({ color: shotCol, fog: false })
         );
+        shot.scale.set(0.32 * sc, 0.32 * sc, 1.65 * sc);
         shot.position.set(sx0, sy0, sz0);
-        const spd = 125.0 + carrierSpd * 1.35;
+        const spd = Math.max(220.0, carrierSpd * 2.2 + 180.0);
         shot.lookAt(sx0 + ndx * 40, sy0 + ndy * 40, sz0 + ndz * 40);
         this.group.add(shot);
-        this.tracers.push({ mesh: shot, vx: ndx * spd, vy: ndy * spd, vz: ndz * spd, life: 0.75 });
+        this.tracers.push({ mesh: shot, vx: ndx * spd, vy: ndy * spd, vz: ndz * spd, life: 0.65 });
       }
 
       if (!view3d) return;
