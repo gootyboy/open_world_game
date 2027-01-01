@@ -317,31 +317,44 @@
         if (DS.alienSupernova._butterflyGroup) DS.alienSupernova._butterflyGroup.visible = !onMars && DS.alienSupernova.nebulaActive;
       }
 
-      const biome = onMars ? (DS.MARS_BIOME || DS.DESERT_BIOME) : DS.REAL_WORLD_BIOME;
-      if (biome && DS.Terrain3D && view3d.render) {
-        // Exact Terrain3D signature: (size, biome, roughness, scale, offset, heightMap)
-        const t3d = new DS.Terrain3D(65, biome, 0.62, 1.0, [0, 0, 0], null);
-        view3d.render(t3d, null, { smooth: true, smoothPasses: 0, infinite: true });
-      }
-      if (onMars && view3d.scene && view3d.scene.background && view3d.scene.background.setHex) {
-        view3d.scene.background.setHex(0x6b2c1a); // Dusty rusty Martian sky
-        if (view3d.skyDome) view3d.skyDome.visible = false;
-      }
-      if (view3d.warVehicles && view3d.warVehicles.spawnVehicleForPlayer) {
-        const ship = view3d.warVehicles.spawnVehicleForPlayer("alien_spaceship", view3d);
-        if (ship) {
-          view3d._activeAircraft = ship;
-          ship.root.position.set(0, 18, 0);
-          ship.onGround = false;
+      const finishSwitch = () => {
+        const biome = onMars ? (DS.REAL_MARS_BIOME || DS.MARS_BIOME || DS.DESERT_BIOME) : DS.REAL_WORLD_BIOME;
+        if (biome && DS.Terrain3D && view3d.render) {
+          // Use fast 33x33 Diamond-Square chunks on Mars (4x faster, zero freeze!)
+          const t3d = new DS.Terrain3D(onMars ? 33 : 65, biome, 0.62, 1.0, [0, 0, 0], null);
+          view3d.render(t3d, null, { smooth: true, smoothPasses: 0, infinite: true });
         }
-      }
-      if (view3d.warZones && view3d.warZones.onWarAlert) {
-        view3d.warZones.onWarAlert({
-          type: "end",
-          text: onMars
-            ? "🔴 LANDED ON MARS! Pure Martian terrain — press C anytime to open the Solar System Map!"
-            : "🌍 RETURNED TO EARTH! Press C anytime in your Alien Spaceship for the Solar System Map!",
-        });
+        if (onMars && view3d.scene && view3d.scene.background && view3d.scene.background.setHex) {
+          view3d.scene.background.setHex(0x6b2c1a); // Dusty rusty Martian sky
+          if (view3d.skyDome) view3d.skyDome.visible = false;
+        }
+        if (view3d.warVehicles && view3d.warVehicles.spawnVehicleForPlayer) {
+          const ship = view3d.warVehicles.spawnVehicleForPlayer("alien_spaceship", view3d);
+          if (ship) {
+            view3d._activeAircraft = ship;
+            ship.root.position.set(0, 18, 0);
+            ship.onGround = false;
+          }
+        }
+        if (view3d.warZones && view3d.warZones.onWarAlert) {
+          view3d.warZones.onWarAlert({
+            type: "end",
+            text: onMars
+              ? "🔴 LANDED ON MARS! Real NASA MOLA + Diamond-Square Martian terrain — press C anytime for the Solar System Map!"
+              : "🌍 RETURNED TO EARTH! Press C anytime in your Alien Spaceship for the Solar System Map!",
+          });
+        }
+        if (loadEl) loadEl.classList.add("hidden");
+      };
+
+      const loadEl = global.document && global.document.getElementById ? global.document.getElementById("loading-overlay") : null;
+      const loadTxt = global.document && global.document.getElementById ? global.document.getElementById("loading-text") : null;
+      if (loadEl) {
+        if (loadTxt) loadTxt.textContent = onMars ? "🔴 Landing on Mars (Generating Real Martian Terrain)..." : "🌍 Returning to Earth...";
+        loadEl.classList.remove("hidden");
+        setTimeout(finishSwitch, 40);
+      } else {
+        finishSwitch();
       }
     }
 
@@ -453,10 +466,14 @@
         const sx = shake ? (Math.random() - 0.5) * shake : 0;
         const sy = shake ? (Math.random() - 0.5) * shake : 0;
         if (this.phase === "space_orbit" && this.solarGroup) {
-          // Grand wide-angle camera angle showing the FULL 3D SOLAR SYSTEM in deep space!
-          const tSpace = this.elapsed - 9.5;
-          view3d.camera.position.set(p.x + 120 + tSpace * 18, p.y + 190 + tSpace * 14, p.z + 360 + tSpace * 16);
-          view3d.camera.lookAt(p.x - 140, p.y - 60, p.z - 160);
+          // Keep the SAME close-up zoom right behind your Alien Spaceship as you streak past the 3D Solar System planets!
+          const toM = this.planetMeshes[this.targetPlanet] || this.marsMesh;
+          const tx = toM ? this.solarGroup.position.x + toM.position.x : p.x;
+          const ty = toM ? this.solarGroup.position.y + toM.position.y : p.y;
+          const tz = toM ? this.solarGroup.position.z + toM.position.z : p.z;
+          const ddx = tx - p.x, ddz = tz - p.z, dl = Math.hypot(ddx, ddz) || 1;
+          view3d.camera.position.set(p.x - (ddx / dl) * 22, p.y + 8, p.z - (ddz / dl) * 22);
+          view3d.camera.lookAt(tx, ty, tz);
         } else {
           const camAng = this.elapsed * 0.35;
           view3d.camera.position.set(p.x - Math.sin(camAng) * 20 + sx, p.y + 8 + sy, p.z - Math.cos(camAng) * 20);
@@ -472,6 +489,7 @@
     }
   }
 
+  let _cachedMarsMapCanvas = null;
   DS.renderMarsMap = function renderMarsMap(canvas, wx, wz, yaw, isCorner) {
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -483,31 +501,50 @@
       if (canvas.width !== tw || canvas.height !== th) { canvas.width = tw; canvas.height = th; }
     }
     const cw = canvas.width, ch = canvas.height;
-    const grad = ctx.createLinearGradient(0, 0, cw, ch);
-    grad.addColorStop(0, "#5c2012");
-    grad.addColorStop(0.5, "#8a321a");
-    grad.addColorStop(1, "#4a170c");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, cw, ch);
+    const rm = DS.REAL_MARS_BIOME;
+    if (rm && global.document && !_cachedMarsMapCanvas) {
+      rm._ensureBaked();
+      const off = global.document.createElement("canvas");
+      off.width = rm.gridW; off.height = rm.gridH;
+      const octx = off.getContext("2d");
+      if (octx) {
+        const img = octx.createImageData(rm.gridW, rm.gridH);
+        for (let y = 0; y < rm.gridH; y++) {
+          const lat = 90 - ((y + 0.5) / rm.gridH) * 180;
+          const vChunk = ((rm.originLatTopDeg - lat) / 180) * rm.worldChunksZ;
+          for (let x = 0; x < rm.gridW; x++) {
+            const lon = -180 + ((x + 0.5) / rm.gridW) * 360;
+            const uChunk = ((lon - rm.originLonDeg) / 360) * rm.worldChunksX;
+            const h = rm.marsHeight[y * rm.gridW + x];
+            const [r, g, b] = rm.heightToColorAt(h, uChunk, vChunk);
+            const o = (y * rm.gridW + x) * 4;
+            img.data[o] = r; img.data[o + 1] = g; img.data[o + 2] = b; img.data[o + 3] = 255;
+          }
+        }
+        octx.putImageData(img, 0, 0);
+        _cachedMarsMapCanvas = off;
+      }
+    }
+    if (_cachedMarsMapCanvas) {
+      ctx.drawImage(_cachedMarsMapCanvas, 0, 0, cw, ch);
+    } else {
+      ctx.fillStyle = "#7c2d12";
+      ctx.fillRect(0, 0, cw, ch);
+    }
 
-    // Subtle Martian polar ice caps & topographic craters (no Earth places!)
-    ctx.fillStyle = "rgba(254, 242, 242, 0.28)";
-    ctx.fillRect(0, 0, cw, ch * 0.06);
-    ctx.fillRect(0, ch * 0.94, cw, ch * 0.06);
-    const craters = [[0.22, 0.38, 0.07], [0.48, 0.52, 0.11], [0.74, 0.34, 0.08], [0.35, 0.68, 0.06], [0.62, 0.66, 0.09], [0.82, 0.58, 0.05]];
-    for (const [cx, cy, cr] of craters) {
-      ctx.beginPath();
-      ctx.arc(cx * cw, cy * ch, cr * Math.min(cw, ch), 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(45, 12, 6, 0.32)";
-      ctx.fill();
-      ctx.lineWidth = 1.5 * dpr;
-      ctx.strokeStyle = "rgba(251, 146, 60, 0.28)";
-      ctx.stroke();
+    // Real Martian geologic feature labels on expanded map (zero Earth places!)
+    if (!isCorner && Array.isArray(DS.MARS_MAP_LABELS)) {
+      ctx.font = `700 ${Math.round(11 * dpr)}px system-ui, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(255, 237, 213, 0.88)";
+      for (const [lbl, lon, lat] of DS.MARS_MAP_LABELS) {
+        ctx.fillText(lbl, ((lon + 180) / 360) * cw, ((90 - lat) / 180) * ch);
+      }
     }
 
     // Player live marker on Mars
-    const px = ((((wx || 0) / 1024 + 0.5) % 1) + 1) % 1 * cw;
-    const py = Math.max(0.08, Math.min(0.92, (wz || 0) / 1024 + 0.5)) * ch;
+    const px = ((((wx || 0) / 8192 + 0.5) % 1) + 1) % 1 * cw;
+    const py = Math.max(0.06, Math.min(0.94, (wz || 0) / 4096 + 0.5)) * ch;
     ctx.save();
     ctx.translate(px, py);
     ctx.rotate(-(yaw || 0));
@@ -524,7 +561,7 @@
       ctx.font = `800 ${Math.round(16 * dpr)}px system-ui, sans-serif`;
       ctx.textAlign = "center";
       ctx.fillStyle = "#fed7aa";
-      ctx.fillText("🔴 MARS SURFACE — Uncharted Red Planet (No Cities or Wars)", cw * 0.5, ch - 36 * dpr);
+      ctx.fillText("🔴 REAL MARS (NASA MOLA + Diamond-Square) — Uncharted Red Planet", cw * 0.5, ch - 34 * dpr);
     }
   };
 
