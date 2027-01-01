@@ -192,7 +192,7 @@
       this.data.core.collected = true;
       if (this.coreMesh) { this.group.remove(this.coreMesh); this.coreMesh = null; }
       if (DS.inventory) {
-        DS.inventory.add("antimatter_core", "🟣 Antimatter Core (2.5× Dmg · +35% HP · +20% Speed)");
+        DS.inventory.add("antimatter_core", "🟣 Antimatter Core (2.5× Dmg · 2× HP · 2× Speed · +50 Regen Shield)");
       }
       if (view3d && view3d.warZones && view3d.warZones.onWarAlert) {
         view3d.warZones.onWarAlert({
@@ -286,6 +286,13 @@
       const ac = view3d && view3d._activeAircraft;
       if (ac && (ac.configKind || ac.kind || ac.type) === "alien_spaceship") {
         this.novaCharge = Math.min(25.0, this.novaCharge + dt);
+      }
+      // Regenerate +50 Antimatter Energy Shield (+8/s) on any Antimatter-enhanced vehicle!
+      if (ac && ac.maxEnergyShield > 0) {
+        ac._shieldHitDelay = Math.max(0, (ac._shieldHitDelay || 0) - dt);
+        if (ac._shieldHitDelay <= 0 && (ac.energyShield || 0) < ac.maxEnergyShield) {
+          ac.energyShield = Math.min(ac.maxEnergyShield, (ac.energyShield || 0) + 8.0 * dt);
+        }
       }
 
       if (!this.data.seeded || !focus || !view3d) return;
@@ -433,6 +440,10 @@
         rows.push(`<div class="timer-pill timer-surge" style="background:rgba(147,51,234,0.75);"><span>🟣 Antimatter Core</span><span class="timer-clock">Find on Map</span></div>`);
       }
       const ac = view3d && view3d._activeAircraft;
+      if (ac && ac.maxEnergyShield > 0) {
+        const sPct = Math.min(100, Math.round(((ac.energyShield || 0) / ac.maxEnergyShield) * 100));
+        rows.push(`<div class="timer-pill timer-drop" style="background:linear-gradient(90deg,rgba(192,38,211,0.55) ${sPct}%,rgba(15,23,42,0.85) ${sPct}%);"><span>🛡️ Antimatter Shield</span><span class="timer-clock">${Math.ceil(ac.energyShield || 0)}/${ac.maxEnergyShield}</span></div>`);
+      }
       if (ac && (ac.configKind || ac.kind || ac.type) === "alien_spaceship") {
         if (this.isSpaceshipReadyForTakeoff(view3d)) {
           rows.push(`<div class="timer-pill timer-drop" style="background:linear-gradient(90deg,rgba(192,38,211,0.75),rgba(34,211,238,0.65));"><span>🚀 Ready for Takeoff ("C")</span><span class="timer-clock">READY</span></div>`);

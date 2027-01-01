@@ -757,9 +757,9 @@
     veh._enhancedApplied = tier;
     const isAnti = tier === "antimatter";
     const isPlut = tier === "plutonium";
-    const spdMul = isAnti ? 1.20 : isPlut ? 1.5 : 1.25;
-    const hpMul = isAnti ? 1.35 : isPlut ? 2.0 : 1.5;
-    const mphCap = (kind || veh.configKind || veh.kind) === "alien_spaceship" ? 3600 : 2400;
+    const spdMul = isAnti ? 2.0 : isPlut ? 1.5 : 1.25;
+    const hpMul = isAnti ? 2.0 : isPlut ? 2.0 : 1.5;
+    const mphCap = isAnti ? 6000 : 2400;
     if (veh.maxMph) veh.maxMph = Math.min(mphCap, Math.round(veh.maxMph * spdMul));
     if (veh.maxSpeed) veh.maxSpeed *= spdMul;
     if (veh.maxArmorHp) {
@@ -769,6 +769,8 @@
     if (isAnti) {
       veh.weaponDamage = Math.round((veh.weaponDamage || 1) * 2.5);
       veh.weaponDamageMult = Math.round((veh.weaponDamageMult || 1) * 2.5);
+      veh.maxEnergyShield = 50;
+      veh.energyShield = 50;
     } else {
       const dmgAdd = isPlut ? 2 : 1;
       veh.weaponDamage = (veh.weaponDamage || 1) + dmgAdd;
@@ -793,7 +795,7 @@
     try { global.localStorage.setItem(ENHANCE_STORAGE_KEY, JSON.stringify(_vehicleEnhancements)); } catch (_e) {}
     if (activeVeh) DS.applyVehicleEnhancement(activeVeh, kind);
     if (view3d && view3d.warZones && view3d.warZones.onWarAlert) {
-      const desc = tier === "antimatter" ? "2.5× Dmg, +35% HP, +20% Speed" : tier === "plutonium" ? "+50% Speed, +100% HP, +2× Dmg" : "+25% Speed, +50% HP, +1× Dmg";
+      const desc = tier === "antimatter" ? "2.5× Dmg, 2× HP, 2× Speed, +50 Regen Shield" : tier === "plutonium" ? "+50% Speed, +100% HP, +2× Dmg" : "+25% Speed, +50% HP, +1× Dmg";
       view3d.warZones.onWarAlert({
         type: "end",
         text: `⚡ ENHANCED WITH ${tier.toUpperCase()} CORE! (${desc})`,
@@ -812,7 +814,7 @@
     try { global.localStorage.setItem(ENHANCE_STORAGE_KEY, JSON.stringify(_vehicleEnhancements)); } catch (_e) {}
     const coreKind = tier === "antimatter" ? "antimatter_core" : tier === "plutonium" ? "plutonium_core" : "uranium_core";
     const coreLabel = tier === "antimatter"
-      ? "🟣 Antimatter Core (2.5× Dmg · +35% HP · +20% Speed)"
+      ? "🟣 Antimatter Core (2.5× Dmg · 2× HP · 2× Speed · +50 Regen Shield)"
       : tier === "plutonium"
         ? "🔵 Plutonium Core (Enhance Vehicle or Sell 30,000 🪙)"
         : "🟢 Uranium Core (Enhance Vehicle or Sell 10,000 🪙)";
@@ -830,6 +832,8 @@
         const baseHp = (DS.CONFIG && DS.CONFIG.armorHp && DS.CONFIG.armorHp[kind]) || v.maxArmorHp || 10;
         v.maxArmorHp = baseHp;
         v.armorHp = Math.min(v.armorHp || baseHp, baseHp);
+        v.maxEnergyShield = 0;
+        v.energyShield = 0;
         if (v.label) v.label = v.label.replace(/^(🟣 Antimatter |🔵 Plutonium |🟢 Uranium )/, "");
       }
     }

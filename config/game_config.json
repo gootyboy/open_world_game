@@ -106,7 +106,7 @@
     { "kind": "mega_nuke", "label": "Tsar Mega-Nuke (5× Bigger — Planetary Wasteland!)", "category": "Special", "icon": "☄️", "price": 250000 },
     { "kind": "kraken_bait", "label": "Kraken Bait (Drop in Ocean to Lure Lv.2 Nuclear Abyssal Kraken!)", "category": "Special", "icon": "🥩", "price": 20000 },
     { "kind": "alien_beacon", "label": "Alien Signal Beacon (Summon Lv.3 Alien Mothership!)", "category": "Special", "icon": "📡", "price": 35000 },
-    { "kind": "antimatter_core", "label": "Antimatter Core (2.5× Dmg · +35% HP · +20% Speed)", "category": "Special", "icon": "🟣", "price": 120000 },
+    { "kind": "antimatter_core", "label": "Antimatter Core (2.5× Dmg · 2× HP · 2× Speed · +50 Regen Shield)", "category": "Special", "icon": "🟣", "price": 120000 },
     { "kind": "restore_place", "label": "Restore Individual Place (1 Destroyed City/Landmark/Hub · Outside Wasteland)", "category": "Restoration", "icon": "🏗️", "price": 5000 },
     { "kind": "restore_nuke", "label": "Restore Small Nuclear Wasteland (Land & Water Only — Not Places)", "category": "Restoration", "icon": "🌿", "price": 15000 },
     { "kind": "restore_mega_nuke", "label": "Restore Tsar Mega-Wasteland (Land & Water Only — Not Places)", "category": "Restoration", "icon": "🌍", "price": 60000 },

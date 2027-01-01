@@ -424,8 +424,21 @@
     _damagePlayer(amount, msg, view3d) {
       if (!view3d) return;
       const ac = view3d._activeAircraft;
-      if (ac && ac.armorHp > amount) {
-        ac.armorHp -= amount;
+      let rem = amount;
+      if (ac && ac.energyShield > 0) {
+        ac._shieldHitDelay = 4.0;
+        const abs = Math.min(ac.energyShield, rem);
+        ac.energyShield = Math.max(0, ac.energyShield - abs);
+        rem -= abs;
+      }
+      if (rem <= 0) {
+        if (view3d.warZones && view3d.warZones.onWarAlert && msg) {
+          view3d.warZones.onWarAlert({ type: "start", text: `🛡️ ANTIMATTER SHIELD ABSORBED HIT! (${Math.ceil(ac.energyShield)}/${ac.maxEnergyShield} Shield)` });
+        }
+        return;
+      }
+      if (ac && ac.armorHp > rem) {
+        ac.armorHp -= rem;
         if (view3d.warZones && view3d.warZones.onWarAlert && msg) {
           view3d.warZones.onWarAlert({ type: "hit", text: `${msg} (${Math.ceil(ac.armorHp)}/${ac.maxArmorHp} HP)` });
         }

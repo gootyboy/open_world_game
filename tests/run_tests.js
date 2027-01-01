@@ -811,12 +811,13 @@ test("20. Earth Finale (Lv.3 Alien Mothership, Supernova/Nebula, 5 Parts, Antima
   assert.strictEqual(fin.handleSpaceshipCKey(fakeView), true);
   assert.strictEqual(fin.novaCharge, 0, "C without Antimatter Core must fire Antimatter Nova Pulse");
 
-  // Equip 🟣 Antimatter Core -> 2.5x dmg, +35% HP, +20% speed, HUD shows Ready for Takeoff ("C"), C is clean no-op!
+  // Equip 🟣 Antimatter Core -> 2.5x dmg, 2x HP, 2x speed, +50 Regen Shield, HUD shows Ready for Takeoff ("C"), C is clean no-op!
   const enhRes = DS.enhanceVehicle("alien_spaceship", "antimatter_core", ship, fakeView);
   assert.strictEqual(enhRes.ok, true, "Antimatter Core must enhance Alien Spaceship");
   assert.strictEqual(ship.weaponDamageMult, 25, "Antimatter Core must apply 2.5x damage (10 -> 25)");
-  assert.strictEqual(ship.maxArmorHp, Math.round(160 * 1.35), "Antimatter Core must apply +35% max HP");
-  assert.strictEqual(ship.maxMph, 3600, "Antimatter Core must apply +20% speed (3000 -> 3600)");
+  assert.strictEqual(ship.maxArmorHp, 320, "Antimatter Core must apply 2x max HP (160 -> 320)");
+  assert.strictEqual(ship.maxMph, 6000, "Antimatter Core must apply 2x speed (3000 -> 6000)");
+  assert.strictEqual(ship.maxEnergyShield, 50, "Antimatter Core must grant +50 regenerating energy shield");
   assert.strictEqual(fin.isSpaceshipReadyForTakeoff(fakeView), true, "Spaceship with Antimatter Core must be Ready for Takeoff");
   const takeoffHud = bossMgr.getExtraHudRows(fakeView).join(" ");
   assert(takeoffHud.includes('Ready for Takeoff ("C")'), 'HUD must display Ready for Takeoff ("C")');
