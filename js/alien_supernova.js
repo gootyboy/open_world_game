@@ -18,6 +18,7 @@
 
   const DS = (global.DiamondSquare = global.DiamondSquare || {});
   const NEBULA_KEY = "open_world_game_nebula_v1";
+  const EARTH_RESTORED_KEY = "open_world_game_earth_restored_v1";
 
   // Procedural soft lacy nebula puff & pinpoint star textures (100% offline, zero external URLs!)
   function createNebulaPuffTexture(seed) {
@@ -118,6 +119,40 @@
       try {
         if (global.localStorage) global.localStorage.setItem(NEBULA_KEY, "1");
       } catch (_) {}
+    }
+
+    isEarthRestored() {
+      try {
+        return Boolean(global.localStorage && global.localStorage.getItem(EARTH_RESTORED_KEY) === "1");
+      } catch (_) {
+        return false;
+      }
+    }
+
+    restoreEntireEarth(view3d) {
+      try { if (global.localStorage) global.localStorage.setItem(EARTH_RESTORED_KEY, "1"); } catch (_) {}
+      this._globalWastelandApplied = true;
+      if (DS.worldPersistence && DS.worldPersistence.resetWorld) {
+        DS.worldPersistence.resetWorld(view3d);
+      }
+      if (view3d && view3d.nukes && Array.isArray(view3d.nukes.nukedZones)) {
+        view3d.nukes.nukedZones.length = 0;
+        DS.nukedZones = view3d.nukes.nukedZones;
+        view3d.nukes._inRadiation = false;
+      }
+      if (view3d && view3d.chunkMap && view3d._rebuildChunk) {
+        for (const [k, chunk] of [...view3d.chunkMap.entries()]) {
+          view3d._rebuildChunk(chunk.tx, chunk.tz);
+        }
+      } else if (view3d && view3d._recenterInfiniteTiles && view3d._playerPos) {
+        view3d._recenterInfiniteTiles(view3d._playerPos.x, view3d._playerPos.z, true);
+      }
+      if (view3d && view3d.warZones && view3d.warZones.onWarAlert) {
+        view3d.warZones.onWarAlert({
+          type: "end",
+          text: "🌎 EARTH RESTORED! Mountains, oceans, cities & landmarks have been reborn beneath the 3D Butterfly Nebula!",
+        });
+      }
     }
 
     isBlockingWars() {
@@ -305,6 +340,7 @@
     }
 
     _turnEarthIntoWasteland(view3d) {
+      if (this.isEarthRestored()) return;
       if (!view3d || !view3d.nukes || !Array.isArray(view3d.nukes.nukedZones)) return;
       const nukes = view3d.nukes;
       let zone = nukes.nukedZones.find((z) => z && z.radiusDeg >= 300);

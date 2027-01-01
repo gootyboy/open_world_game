@@ -122,6 +122,7 @@
       { kind: "restore_place", label: "Restore Individual Place (1 Destroyed City/Landmark/Hub · Outside Wasteland)", category: "Restoration", icon: "🏗️", price: 5000 },
       { kind: "restore_nuke", label: "Restore Small Nuclear Wasteland (Land & Water Only — Not Places)", category: "Restoration", icon: "🌿", price: 15000 },
       { kind: "restore_mega_nuke", label: "Restore Tsar Mega-Wasteland (Land & Water Only — Not Places)", category: "Restoration", icon: "🌍", price: 60000 },
+      { kind: "restore_earth", label: "Restore Entire Earth (Cleanse Planetary Supernova Wasteland & Rebuild All Places!)", category: "Restoration", icon: "🌎", price: 250000 },
     ],
   };
 

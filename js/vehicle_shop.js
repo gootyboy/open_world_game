@@ -33,11 +33,16 @@
         if (it.kind === "antimatter_core") {
           return Boolean(DS.bossProgress && DS.bossProgress.isLv3Defeated && DS.bossProgress.isLv3Defeated());
         }
+        if (it.kind === "restore_earth") {
+          return Boolean(DS.alienSupernova && DS.alienSupernova.nebulaActive && !(DS.alienSupernova.isEarthRestored && DS.alienSupernova.isEarthRestored()));
+        }
         return true;
       });
     }
 
     isInWasteland() {
+      // Unlock Shop in the post-Supernova planetary wasteland so players can buy items & choose to restore Earth!
+      if (DS.alienSupernova && DS.alienSupernova.nebulaActive) return false;
       return Boolean(this._view3d && this._view3d.nukes && this._view3d.nukes._inRadiation);
     }
 
@@ -224,6 +229,13 @@
             if (isMedItem) {
               if (this._view3d.nukes && this._view3d.nukes.useMedItem) this._view3d.nukes.useMedItem(item.kind, this._view3d);
               this.render();
+              return;
+            }
+            if (item.kind === "restore_earth") {
+              if (DS.inventory && DS.inventory.removeOne("restore_earth") && DS.alienSupernova && DS.alienSupernova.restoreEntireEarth) {
+                DS.alienSupernova.restoreEntireEarth(this._view3d);
+              }
+              this.close();
               return;
             }
             if (isRestore) {
