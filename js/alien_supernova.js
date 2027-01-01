@@ -53,53 +53,77 @@
 
     float fbm(vec3 p) {
       float v = 0.0;
-      float a = 0.5;
-      for (int i = 0; i < 4; i++) {
+      float a = 0.52;
+      for (int i = 0; i < 6; i++) {
         v += a * noise(p);
-        p = p * 2.05 + vec3(0.37, 0.19, 0.51);
-        a *= 0.5;
+        p = p * 2.07 + vec3(0.41, 0.23, 0.57);
+        a *= 0.49;
       }
       return v;
     }
 
     void main() {
       vec3 d = normalize(vDir);
-      // Deep space indigo backdrop
-      vec3 col = mix(vec3(0.02, 0.015, 0.06), vec3(0.06, 0.02, 0.13), clamp(d.y * 0.5 + 0.5, 0.0, 1.0));
+      // Deep space cosmic backdrop
+      vec3 col = mix(vec3(0.015, 0.008, 0.035), vec3(0.008, 0.004, 0.02), clamp(d.y * 0.5 + 0.5, 0.0, 1.0));
 
-      // Bipolar Butterfly Nebula centered overhead (y > 0) with twin symmetrical luminous wings
-      vec3 p = vec3(d.x, d.z, d.y - 0.58);
-      float wingX = abs(p.x);
-      float wingSpread = length(vec2((wingX - 0.28) * 1.45, p.y * 1.15 + p.z * 0.65));
-      float pinch = smoothstep(0.02, 0.24, wingX);
-      float n1 = fbm(d * 5.2 + vec3(0.0, uTime * 0.015, 0.0));
-      float n2 = fbm(d * 11.0 - vec3(uTime * 0.02, 0.0, uTime * 0.01));
+      // Tilt the NGC 6302 Butterfly Nebula slightly so its massive twin wings sweep horizon-to-horizon!
+      float c = 0.88, s = 0.47;
+      vec3 p = vec3(d.x, d.y * c - d.z * s, d.y * s + d.z * c);
+      // Domain-warped 6-octave turbulence + radial outflow streaks from the central dying star
+      vec3 radialDir = normalize(vec3(p.x, p.z, p.y) + vec3(0.001));
+      float warpA = fbm(p * 3.4 + vec3(uTime * 0.008, 0.0, -uTime * 0.006));
+      float warpB = fbm(p * 7.2 + vec3(warpA * 2.1, -warpA * 1.6, uTime * 0.012));
+      float streaks = fbm(radialDir * 9.5 + vec3(warpA * 2.6, warpB * 1.8, 0.0));
+      float fineLace = fbm(p * 16.0 + vec3(warpB * 2.5));
 
-      float wingMask = exp(-wingSpread * 3.1) * (0.35 + 0.65 * pinch) * smoothstep(-0.1, 0.35, d.y);
-      float filaments = smoothstep(0.32, 0.82, n1 * 0.72 + n2 * 0.42);
-      float edgeGlow = exp(-abs(wingSpread - 0.42) * 7.5) * smoothstep(0.0, 0.3, d.y);
+      // Authentic Hubble NGC 6302 bipolar hourglass / butterfly wing envelope
+      float ax = abs(p.x);
+      float wingFlare = 0.14 + 0.72 * pow(ax, 0.78);
+      float perpDist = length(vec2(p.z * 0.82, (p.y - 0.32) * 0.92));
+      float lobe = exp(-pow(perpDist / max(0.08, wingFlare), 1.85) * 1.35);
+      float spanFade = smoothstep(0.99, 0.28, ax) * smoothstep(-0.18, 0.18, d.y);
+      float pinchWaist = smoothstep(0.01, 0.22, ax);
 
-      vec3 magenta = vec3(0.92, 0.18, 0.78);
-      vec3 cyan = vec3(0.14, 0.85, 0.98);
-      vec3 gold = vec3(1.0, 0.74, 0.28);
-      vec3 violet = vec3(0.48, 0.16, 0.95);
+      // Iconic dark pinched equatorial dust lane slicing through NGC 6302's center
+      float dustLane = exp(-pow(ax / 0.095, 2.0)) * exp(-pow(perpDist / 0.42, 2.0)) * (0.65 + 0.35 * fineLace);
 
-      vec3 wingCol = mix(violet, magenta, filaments);
-      wingCol = mix(wingCol, cyan, smoothstep(0.48, 0.84, n2));
-      wingCol += gold * edgeGlow * (0.45 + 0.55 * n2);
+      // Hubble NGC 6302 multi-element color palette:
+      // Inner ionized O-III electric cyan/white -> mid magenta/gold filaments -> fiery crimson/orange outer shock fronts!
+      vec3 coreWhite = vec3(1.0, 0.97, 0.92);
+      vec3 iceCyan = vec3(0.22, 0.86, 1.0);
+      vec3 violetMag = vec3(0.86, 0.20, 0.72);
+      vec3 fieryOrange = vec3(1.0, 0.42, 0.12);
+      vec3 crimsonRed = vec3(0.88, 0.09, 0.22);
+      vec3 goldDust = vec3(1.0, 0.76, 0.32);
 
-      // Central pinched glowing white-gold core star of the Butterfly Nebula
-      float coreDist = length(vec2(p.x, p.y * 1.1) + vec2(0.0, p.z * 0.5));
-      float coreGlow = exp(-coreDist * 9.5) * smoothstep(0.05, 0.5, d.y);
-      col += wingCol * wingMask * 1.55;
-      col += vec3(1.0, 0.92, 0.98) * coreGlow * 1.35;
+      float edgeFactor = smoothstep(0.25, 0.88, ax + perpDist * 0.45);
+      float filamentMask = smoothstep(0.28, 0.84, streaks * 0.65 + fineLace * 0.50);
+      float shockRim = exp(-abs(perpDist / max(0.08, wingFlare) - 0.82) * 5.2) * (0.45 + 0.55 * fineLace);
 
-      // Crisp twinkling starfield across the entire dome
-      vec3 starCell = floor(d * 190.0);
-      float starRand = hash(starCell);
-      if (starRand > 0.992) {
-        float twinkle = 0.6 + 0.4 * sin(uTime * 3.5 + starRand * 120.0);
-        col += vec3(0.92, 0.96, 1.0) * twinkle * 1.1;
+      vec3 nebCol = mix(iceCyan, violetMag, smoothstep(0.18, 0.65, warpB));
+      nebCol = mix(nebCol, fieryOrange, smoothstep(0.35, 0.85, edgeFactor * (0.7 + 0.5 * warpA)));
+      nebCol = mix(nebCol, crimsonRed, smoothstep(0.55, 0.95, edgeFactor + shockRim * 0.4));
+      nebCol += goldDust * shockRim * 0.85;
+      nebCol += iceCyan * smoothstep(0.58, 0.92, fineLace) * (1.0 - edgeFactor * 0.5) * 0.55;
+
+      float density = lobe * spanFade * (0.35 + 0.65 * pinchWaist) * (0.45 + 1.15 * filamentMask);
+      col += nebCol * density * 1.65;
+
+      // Blazing central dying star glow peeking out around the dark dust lane
+      float centerGlow = exp(-length(vec2(p.x * 1.4, perpDist)) * 5.8) * smoothstep(-0.05, 0.25, d.y);
+      col += mix(iceCyan, coreWhite, 0.7) * centerGlow * 1.8;
+
+      // Apply dark absorbing equatorial dust band for dramatic Hubble contrast!
+      col *= (1.0 - clamp(dustLane * 0.86, 0.0, 0.86));
+
+      // Dense multi-colored deep-space starfield across the entire dome
+      vec3 starCell = floor(d * 210.0);
+      float sr = hash(starCell);
+      if (sr > 0.988) {
+        float tw = 0.65 + 0.35 * sin(uTime * 3.0 + sr * 180.0);
+        vec3 sCol = sr > 0.996 ? vec3(0.75, 0.90, 1.0) : sr > 0.992 ? vec3(1.0, 0.92, 0.75) : vec3(1.0);
+        col += sCol * tw * (sr > 0.997 ? 1.5 : 0.95);
       }
 
       gl_FragColor = vec4(col, uOpacity);
@@ -206,11 +230,36 @@
         transparent: true,
         fog: false,
       });
-      const dome = new THREE.Mesh(new THREE.SphereGeometry(2400, 40, 28), mat);
-      dome.renderOrder = -10;
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(1950, 48, 32), mat);
+      dome.renderOrder = -20;
       this.group.add(dome);
       this.nebulaDome = dome;
       return dome;
+    }
+
+    _turnEarthIntoWasteland(view3d) {
+      if (!view3d || !view3d.nukes || !Array.isArray(view3d.nukes.nukedZones)) return;
+      const nukes = view3d.nukes;
+      const alreadyGlobal = nukes.nukedZones.some((z) => z && z.radiusDeg >= 300);
+      if (!alreadyGlobal) {
+        nukes.nukedZones.push({
+          id: (nukes._nextId || 1) + 1,
+          lon: 0,
+          lat: 0,
+          radiusDeg: 360,
+          name: "Antimatter Supernova Wasteland (All Earth)",
+        });
+        nukes._nextId = (nukes._nextId || 1) + 2;
+        DS.nukedZones = nukes.nukedZones;
+        // Grant 30s post-supernova radiation grace so player can climb out & summon a vehicle safely!
+        nukes._radImmuneTimer = Math.max(nukes._radImmuneTimer || 0, 30.0);
+        if (view3d.chunkMap && nukes._scorchChunk) {
+          for (const chunk of view3d.chunkMap.values()) nukes._scorchChunk(chunk, view3d);
+        }
+        if (DS.worldPersistence && DS.worldPersistence.saveFromView) {
+          DS.worldPersistence.saveFromView(view3d);
+        }
+      }
     }
 
     triggerDefeatSequence(pos, view3d) {
@@ -294,7 +343,8 @@
         this.shockMeshes.push({ mesh: m, speed: 220 + i * 75, scale: 1 });
       }
 
-      // Scorch landscape around player for dramatic Earth-wide devastation
+      // Scorch the ENTIRE Earth into a Planetary Nuclear Wasteland!
+      this._turnEarthIntoWasteland(view3d);
       const focus = (view3d && view3d._activeAircraft && view3d._activeAircraft.root.position) || (view3d && view3d._playerPos);
       if (focus && DS.bossManager && DS.bossManager._carveLaserDestruction) {
         for (let a = 0; a < 8; a++) {
@@ -451,6 +501,13 @@
 
     update(dt, focus, view3d) {
       this._time += dt;
+      if (this.nebulaActive && view3d) {
+        if (view3d.skyDome) view3d.skyDome.visible = false;
+        if (view3d.sunGroup) view3d.sunGroup.visible = false;
+        if (view3d.scene && view3d.scene.background && view3d.scene.background.setHex) {
+          view3d.scene.background.setHex(0x04020b);
+        }
+      }
       if (this.nebulaDome && view3d && view3d.camera) {
         this.nebulaDome.position.copy(view3d.camera.position);
         if (this.nebulaDome.material && this.nebulaDome.material.uniforms) {
